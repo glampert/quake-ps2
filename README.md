@@ -622,9 +622,8 @@ src/
   tools/
     host/               host-side command line tools (unpak, imgdump, musenc, pakzip)
     scripts/            Python helpers (symbolize, compile_commands.json, frame logs, the USB and disc images, the About item), make_github_release.sh and format_usb_drive.sh
-    oxide-vcl/          VUSL and VCL compilers, for the VU microprograms (git submodule)
+    oxide-vcl/          VUSL and VCL compilers, for the VU microprograms, and their VSCode extension in editors/vscode (git submodule)
     miniz/              deflate codec for the save games, the compressed packs and pakzip (git submodule)
-    vscode_extensions/  VUSL, VCL and VU assembly syntax highlighting for VSCode
 ```
 
 ---
