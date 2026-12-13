@@ -214,18 +214,24 @@ paths:
   map tour every column within code-layout noise (EE +0.06%, Sky -2%). Quake II gained more
   (Particles -13.7%) because its per-particle alpha clamp is one of those clamps; this port's
   particle loop has none.
-- **LTO (`-flto=auto`, the `*_lto` presets, 2026-12-13): not measured here yet.** It costs
-  67 KB of `.text` (release 908 → 976 KB; [memory-budget.md](memory-budget.md)). The release
-  packages ship `release_lto` and `iso_release_lto` from 2026-12-13 (the user's call), on the
-  strength of the Quake II port's numbers: there it was 2.4% less EE work per frame in PCSX2
-  (Server -23%, SndMix -20%, ClScene -7.5%; the renderer's hot stages barely moved), and on the
-  console 1.2-2.1% less CPU work over the demos from USB and HDD alike, with no I-cache
-  regression from its +93 KB of code *(Q2)*. Owed here: the PCSX2 `ps2_perftest` A/B of
-  `profile` against `profile_lto`, a console capture of the same pair (PCSX2 models no cache, so
-  only a console shows what the larger code costs), and the MapCycle of each. Compare console
-  captures on the CPU columns: on Q2 the I/O-bound ones (Input, FsIo, Server, ClParse) moved
-  in opposite directions on USB and HDD between runs of one build. QuakeSpasm's C linked under
-  LTO without a `-Wlto-type-mismatch` (Quake II's game needed two declarations fixed).
+- **LTO (`-flto=auto`, the `*_lto` presets) is 1.4% less EE work per frame in PCSX2**
+  (2026-12-13, `profile` against `profile_lto` at `daf21fe`, `build/baselines/perf-profile*-daf21fe.*`):
+  steady EE work mean 2993 → 2951 µs, p95 5598 → 5362, p99 7153 → 6717, 0 drops either way. Vis
+  -11.8%, Ui -9.4%, EntShade -4.9%, View -3.9%, EntBrush -3.2%; **SndMix +13.3%** (340 → 385 µs)
+  and ClScene +8.6% got slower. A second `profile_lto` run matched the first to the row, so none
+  of it is noise. Under LTO `S_PaintChannels` and `SND_PickChannel` are inlined into
+  `S_Update_`, which is about the size the two were apart (4136 against 4048 bytes), so the
+  mixer's loss is in how its loops came out, not traced yet (Quake II's SndMix gained 20%
+  there *(Q2)*). It costs 67 KB of `.text` (release 908 → 976 KB) and 0.06 MB at the MapCycle's
+  worst moment ([memory-budget.md](memory-budget.md)). The release packages ship `release_lto`
+  and `iso_release_lto` from 2026-12-13 (the user's call); on the Quake II port the console
+  showed 1.2-2.1% less CPU work and no I-cache regression *(Q2)*. Owed here: the console
+  capture of the pair (PCSX2 models no cache). Compare console captures on the CPU columns: on
+  Q2 the I/O-bound ones (Input, FsIo, Server, ClParse) moved in opposite directions on USB and
+  HDD between runs of one build. QuakeSpasm's C linked under LTO without a
+  `-Wlto-type-mismatch` (Quake II's game needed two declarations fixed). `release_lto` loaded e1m1 and
+  drew it right (a screenshot), and the `iso_release_lto` image booted in PCSX2, found its data on
+  `cdrom0:` and loaded e1m1, with nothing in either log.
 - *(Q2)* **On the console the frame log's flushes drop frames**: in the Quake II port's LTO
   captures every dropped steady demo frame lay 1-9 frames from a row with `logFlush` (the
   background writer, `system/appender.h`), at 50-390 ms that no column holds, one flush every
@@ -299,12 +305,22 @@ paths:
 - **The binary frame log (2026-12-13, from quake2-ps2's `e4e3d18`)**: rows go to
   `id1/frame_log.qflg` as copies of the frame's values, written by a background thread
   (system/appender.h); before, 64-row batches were printed as text from the main loop and the
-  frame each dump stretched was left out of the log. On the Quake II port the PCSX2 A/B against
-  the text log matched in steady EE work and held 233 more steady frames, since each of the ~120
-  dumps had held the main thread ~32 ms; the text log had also lost every load's frames, which
-  are drawn from inside the load, where the main-loop dump never ran. Not yet measured here:
-  the PCSX2 A/B against `build/baselines/` captures is owed. Demo boundaries (`FLOG#map` rows)
-  move with the log, so they only repeat between captures of the same kind.
+  frame each dump stretched was left out of the log. The PCSX2 A/B (debug, `2af1809`'s text log
+  against `daf21fe`'s binary one, `build/baselines/perf-textlog-2af1809.flog` and
+  `perf-binlog-debug-fix.flog`): steady EE work matched (mean 3435 → 3426 µs, p99 8118 → 8075,
+  0 drops either way), every rendering column within 0.4%, and the capture held **410 more
+  steady frames** (13063 → 13473), the frames the dumps had stretched and dropped. 115 flushes,
+  none forced, 0 bytes dropped, the slowest 3.3 ms on the writer; the rows a flush overlapped
+  cost no EE work (`logBusy` rows 3375 µs against 3660 over all). The one cost: the sound
+  feeder's free-space RPC waits behind the writer's IOP write, `sndQuery` 310 µs in the rows a
+  flush started against 258 over all (+7.6% on the mean, `Sound` +4.4%). Demo boundaries
+  (`FLOG#map` rows) move with the log, so they only repeat between captures of the same kind.
+- **The frame log prints through `Con_SafePrintf`** (`daf21fe`): QuakeSpasm's `Con_Printf`
+  redraws the screen while the client isn't signed on, and the redraw runs `FrameLogCapture`.
+  `flog::Stop`'s summary, printed with `ps2_frame_log` still 1, started the log again (a second
+  header, one row and a second End in the first capture), and `flog::Start`'s could draw a frame
+  from inside the one starting the log. Quake II's `Com_Printf` never redraws. Anything the log or
+  its thread prints has to stay safe.
 
 - If the notes show `gfx/mainmenu.lmp`, `gfx/qplaque.lmp` or `gfx/pause.lmp` mid-demo, a stray
   host key reached PCSX2's USB keyboard and opened the menu. Re-run with focus away from PCSX2.

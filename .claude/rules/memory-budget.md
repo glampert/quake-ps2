@@ -152,7 +152,9 @@ Measure with `ps2_memstats` and `hunk_print` before raising any of them.
 - Load-time and debug-only sources build `-Os` (`SIZE_OPT_CXX_SRC`), which is RAM for level data.
 - **The LTO builds' code is 67 KB larger** (2026-12-13: release `.text` 908 → 976 KB, profile
   947 → 1008 KB; data and rodata ~2 KB smaller), from inlining across files; the `-Os` files keep
-  their size optimization. That much less heap for a level. On the Quake II port that cost the
-  MapCycle's worst moment 0.09 MB *(Q2)*. No MapCycle has been run on an LTO build here yet: the
-  map cycle runs in the profiling builds (since 2026-12-13), so `profile` against `profile_lto`
-  measures it.
+  their size optimization. That much less heap for a level. **MapCycle, `profile` against
+  `profile_lto` (2026-12-13, `daf21fe`, registered data from the paks,
+  `build/baselines/mapcycle-profile*-daf21fe.emulog.txt`):** 38 of 38 maps either way; the heap's
+  peak 26.86 → 26.92 MB, both at e3m6, the lowest free RAM there 2.43 → 2.38 MB; the hunk (13.80
+  MB at most), the texture heap (2.25 MB, e4m7, no evictions) and the pools unchanged. The
+  profile build's own peak, 26.86 MB, sits 0.14 MB under the last debug cycle's 27.00 (2026-11-01).
