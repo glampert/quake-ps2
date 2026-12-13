@@ -224,21 +224,32 @@ paths:
   mixer's loss is in how its loops came out, not traced yet (Quake II's SndMix gained 20%
   there *(Q2)*). It costs 67 KB of `.text` (release 908 → 976 KB) and 0.06 MB at the MapCycle's
   worst moment ([memory-budget.md](memory-budget.md)). The release packages ship `release_lto`
-  and `iso_release_lto` from 2026-12-13 (the user's call); on the Quake II port the console
-  showed 1.2-2.1% less CPU work and no I-cache regression *(Q2)*. Owed here: the console
-  capture of the pair (PCSX2 models no cache). Compare console captures on the CPU columns: on
-  Q2 the I/O-bound ones (Input, FsIo, Server, ClParse) moved in opposite directions on USB and
-  HDD between runs of one build. QuakeSpasm's C linked under LTO without a
+  and `iso_release_lto` from 2026-12-13 (the user's call). Compare console captures on the CPU
+  columns: on Q2 the I/O-bound ones (Input, FsIo, Server, ClParse) moved in opposite directions
+  on USB and HDD between runs of one build.
+- **LTO on the console (2026-12-14, NTSC forced, from USB, `profile` and `profile_lto` at
+  `daf21fe`, one run each, `build/baselines/console-usb-profile*-daf21fe.*`): 2.4% less CPU work
+  per frame.** Steady 3D frames past each map's first 30, Frame - VSync - GsWait - FsIo - Input:
+  e1m3 4817 → 4736 µs (-1.7%), e1m4 4296 → 4144 (-3.5%), e1m6 6034 → 5896 (-2.3%); EE work
+  mean 6057 → 5989, p99 13935 → 13632. So the 67 KB more code cost no I-cache regression a
+  console shows, as on Q2 (1.2-2.1% there *(Q2)*). Columns: Ui -17.9%, EntCull -16.1%, DmaSend
+  -6.8%, Vis -6.1%, EntShade -5.6%, View -1.4%; slower EntGeom +5.6% (PCSX2: +1.3%) and SndMix
+  +4.5% (PCSX2: +13.3%, so PCSX2 overstated the mixer's loss). Input +26.9% on the mean is a few
+  outliers (p95 +1.5%), I/O as on Q2. Steady drops 38 → 36, the same three kinds in both (next
+  bullet). The console runs about 2x PCSX2's EE work (6057 against 2993 µs on `profile`). QuakeSpasm's C linked under LTO without a
   `-Wlto-type-mismatch` (Quake II's game needed two declarations fixed). `release_lto` loaded e1m1 and
   drew it right (a screenshot), and the `iso_release_lto` image booted in PCSX2, found its data on
   `cdrom0:` and loaded e1m1, with nothing in either log.
-- *(Q2)* **On the console the frame log's flushes drop frames**: in the Quake II port's LTO
-  captures every dropped steady demo frame lay 1-9 frames from a row with `logFlush` (the
-  background writer, `system/appender.h`), at 50-390 ms that no column holds, one flush every
-  ~116 frames; PCSX2 showed none. Not yet traced there (the writer thread's priority, or its
-  fileXio write holding an RPC the main thread waits on, are the suspects). This port has the
-  same writer since 2026-12-13, so until that is fixed, read a console capture's drop count
-  against its `logFlush` rows.
+- **On the console the frame log's flushes drop frames**, here as on the Quake II port *(Q2)*.
+  In the USB captures above (116 flushes each, one every ~116 frames) the steady drops were, for
+  `profile`/`profile_lto`: 24/22 within 9 rows after a flush started (18 of them with `logBusy`,
+  the write still out), against the ~10% of rows that window covers; 12/11 real render cost (one
+  run at e1m6 rows 9548-9558, View ~17 ms and GsWait 3.7 ms); 3/2 on background-loader reads
+  (32 KB, the sound feeder's free-space RPC 15 ms behind them). The flush drops are whole extra
+  fields, 33-67 ms, with two of ~400 ms (5491, 11051) 6-7 rows after a flush, and no column
+  holds the time. PCSX2 shows none. Not traced (the writer thread's priority, or its fileXio
+  write holding an RPC the main thread waits on, are the suspects). Until it is fixed, read a
+  console capture's drop count against its `logFlush` rows.
 
 ## What a PCSX2 capture can and can't show
 
