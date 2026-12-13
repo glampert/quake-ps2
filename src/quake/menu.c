@@ -1072,7 +1072,7 @@ void M_AdjustSliders (int dir)
 	switch (options_cursor)
 	{
 	case OPT_SCALE:	// console and menu scale
-		l = ((vid.width + 31) / 32) / 10.0;
+		l = SCR_SCALE_MAX; // [PS2_QUAKE]: was ((vid.width + 31) / 32) / 10.0, 2 on the 640-wide screen, which overflows it
 		f = scr_conscale.value + dir * .1;
 		if (f < 1)	f = 1;
 		else if(f > l)	f = l;
@@ -1241,7 +1241,7 @@ void M_Options_Draw (void)
 
 	// OPT_SCALE:
 	M_Print (16, 32 + 8*OPT_SCALE,		"                 Scale");
-	l = (vid.width / 320.0) - 1;
+	l = SCR_SCALE_MAX - 1; // [PS2_QUAKE]: was (vid.width / 320.0) - 1, the slider's end at the clamp
 	r = l > 0 ? (scr_conscale.value - 1) / l : 0;
 	M_DrawSlider (220, 32 + 8*OPT_SCALE, r, scr_conscale.value, "%.1f");
 

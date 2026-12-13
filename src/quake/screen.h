@@ -70,6 +70,9 @@ typedef enum {
 	CANVAS_TOPRIGHT,
 	CANVAS_INVALID = -1
 } canvastype;
+// [PS2_QUAKE]: the most the menus, console and status bar are scaled by. Past 1.7 the menus run off
+// the 640-pixel-wide screen; scr_menuscale, scr_conscale and scr_sbarscale clamp to it.
+#define SCR_SCALE_MAX	1.7f
 extern	cvar_t		scr_menuscale;
 extern	cvar_t		scr_sbarscale;
 extern	cvar_t		scr_conwidth;

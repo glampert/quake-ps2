@@ -388,8 +388,11 @@ those directly on the PS2's hardware, with no GL underneath.
 - **2D** ([draw.cpp](src/ps2/renderer/draw.cpp)): the console, menus and status bar. Quake laid
   them out for 320x200, and at QuakeSpasm's size of 1 they come out small on the 640x448 screen,
   so here they are drawn at 1.5 times their size by default: `scr_menuscale`, `scr_conscale` and
-  `scr_sbarscale` are 1.5 (QuakeSpasm's 1), which Options' Scale slider sets together. The status
-  bar is half see-through (`scr_sbaralpha` 0.5, QuakeSpasm's 0.75). The main menu leaves out
+  `scr_sbarscale` are 1.5 (QuakeSpasm's 1), which Options' Scale slider sets together. All three
+  stop at 1.7 (`SCR_SCALE_MAX`, screen.h), past which the menus run off the 640-pixel width, and
+  where a centred menu would reach over the full status bar (NTSC's 448 lines, from about 1.55) it
+  is raised to clear it. The status bar is half see-through (`scr_sbaralpha` 0.5, QuakeSpasm's
+  0.75). The main menu leaves out
   Multiplayer, which the PS2 doesn't play, and has an About page after Help/Ordering
   ([about_menu.cpp](src/ps2/menu/about_menu.cpp)): what the port is, its version, its author and
   its GitHub page. No game data has an "About" in the menu's lettering, so the ELF carries one,

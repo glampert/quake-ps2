@@ -381,6 +381,28 @@ void SCR_Conwidth_f (cvar_t *var)
 	vid.conheight = vid.conwidth * vid.height / vid.width;
 }
 
+// [PS2_QUAKE]: scr_menuscale, scr_conscale and scr_sbarscale stop at SCR_SCALE_MAX, whatever a
+// config or the console sets. Setting the clamped value runs the callback again, in range: the
+// margin keeps a parse that rounds above the bound from setting it forever.
+static qboolean SCR_ClampScale (cvar_t *var)
+{
+	if (var->value <= SCR_SCALE_MAX + 0.001f)
+		return false;
+	Cvar_SetValueQuick (var, SCR_SCALE_MAX);
+	return true;
+}
+
+static void SCR_Callback_scale (cvar_t *var)
+{
+	SCR_ClampScale (var);
+}
+
+static void SCR_Callback_conscale (cvar_t *var)
+{
+	if (!SCR_ClampScale (var)) // a clamped value already ran SCR_Conwidth_f
+		SCR_Conwidth_f (var);
+}
+
 //============================================================================
 
 /*
@@ -402,12 +424,14 @@ SCR_Init
 void SCR_Init (void)
 {
 	//johnfitz -- new cvars
+	Cvar_SetCallback (&scr_menuscale, SCR_Callback_scale); // [PS2_QUAKE]: clamps to SCR_SCALE_MAX
 	Cvar_RegisterVariable (&scr_menuscale);
+	Cvar_SetCallback (&scr_sbarscale, SCR_Callback_scale); // [PS2_QUAKE]: clamps to SCR_SCALE_MAX
 	Cvar_RegisterVariable (&scr_sbarscale);
 	Cvar_SetCallback (&scr_sbaralpha, SCR_Callback_refdef);
 	Cvar_RegisterVariable (&scr_sbaralpha);
 	Cvar_SetCallback (&scr_conwidth, &SCR_Conwidth_f);
-	Cvar_SetCallback (&scr_conscale, &SCR_Conwidth_f);
+	Cvar_SetCallback (&scr_conscale, &SCR_Callback_conscale); // [PS2_QUAKE]: clamps to SCR_SCALE_MAX, then SCR_Conwidth_f
 	Cvar_RegisterVariable (&scr_conwidth);
 	Cvar_RegisterVariable (&scr_conscale);
 	Cvar_RegisterVariable (&scr_crosshairscale);

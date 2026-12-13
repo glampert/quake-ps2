@@ -734,14 +734,25 @@ void GL_SetCanvas(canvastype newcanvas)
     }
 
     case CANVAS_MENU:
+    {
         s = std::fmin(width / 320.0f, height / 200.0f);
         s = Clamp(1.0f, scr_menuscale.value, s);
+        // Centred, as QuakeSpasm has it, unless that puts the menu's foot over a full status bar
+        // (48 rows at its own scale): then raised until it clears the bar, or until its top
+        // meets the screen's. On the 448-line NTSC screen that is from a scale of about 1.55 on;
+        // PAL's 512 lines leave room up to SCR_SCALE_MAX. The room the bar takes doesn't follow
+        // viewsize, so the menu doesn't jump as the Screen size slider moves.
+        const float menuHeight = 200.0f * s;
+        const float sbarHeight = 48.0f * Clamp(1.0f, scr_sbarscale.value, width / 320.0f);
+        const float centred    = (height - menuHeight) / 2.0f;
+        const float bottom     = std::fmax(centred, std::fmin(sbarHeight, height - menuHeight));
         // ericw -- doubled width to 640 to accommodate long keybindings
         SetCanvasTransform(0.0f, 640.0f, 200.0f, 0.0f,
                            ViewportInt(static_cast<float>(glx) + ((width - (320.0f * s)) / 2.0f)),
-                           ViewportInt(static_cast<float>(gly) + ((height - (200.0f * s)) / 2.0f)),
-                           ViewportInt(640.0f * s), ViewportInt(200.0f * s));
+                           ViewportInt(static_cast<float>(gly) + bottom), ViewportInt(640.0f * s),
+                           ViewportInt(menuHeight));
         break;
+    }
 
     case CANVAS_SBAR:
         s = Clamp(1.0f, scr_sbarscale.value, width / 320.0f);
