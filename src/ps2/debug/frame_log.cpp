@@ -15,6 +15,10 @@
 
 #if PS2_QUAKE_PROFILE
 
+// Every print here is Con_SafePrintf. QuakeSpasm's Con_Printf redraws the screen while the client
+// isn't signed on (between demos, after a run), and a redraw runs GL_BeginRendering and with it
+// FrameLogCapture: a print from Stop would start the log again while ps2_frame_log is still 1,
+// and one from Start would draw a frame from inside the frame that is starting the log.
 static_assert(PS2_QUAKE_BACKGROUND_WRITER, "The frame log writes through the background writer.");
 static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "The .qflg format is the EE's byte order.");
 
@@ -198,7 +202,7 @@ bool Start(const Column * const columns, const u32 columnCount)
     if (!s_appender.Start(config))
     {
         // A disc build on a console has no output directory: the one case that isn't a failure.
-        Con_Printf("WARNING: frame log: can't write %s; not logging.\n",
+        Con_SafePrintf("WARNING: frame log: can't write %s; not logging.\n",
                    (s_target.Path()[0] != '\0') ? s_target.Path() : "frame_log.qflg (no output directory)");
         return false;
     }
@@ -212,12 +216,12 @@ bool Start(const Column * const columns, const u32 columnCount)
     if ((s_target.Created() && !WriteHeader()) || !WriteColumns())
     {
         s_appender.Stop();
-        Con_Printf("WARNING: frame log: the header didn't fit its buffer; not logging.\n");
+        Con_SafePrintf("WARNING: frame log: the header didn't fit its buffer; not logging.\n");
         return false;
     }
 
     s_active = true;
-    Con_Printf("Frame log: %s %s, %u KB halves.\n", s_target.Created() ? "writing" : "appending to",
+    Con_SafePrintf("Frame log: %s %s, %u KB halves.\n", s_target.Created() ? "writing" : "appending to",
                s_target.Path(), kHalfBytes / 1024u);
     return true;
 }
@@ -328,13 +332,13 @@ void Stop(const u32 lastFrame)
     s_active = false;
 
     char slowest[32];
-    Con_Printf("Frame log: %u rows, %u flushes (%u forced), %u KB written, %u bytes dropped, slowest flush %s ms.\n",
+    Con_SafePrintf("Frame log: %u rows, %u flushes (%u forced), %u KB written, %u bytes dropped, slowest flush %s ms.\n",
                s_rows, stats.flushes, stats.forcedFlushes, static_cast<u32>(stats.bytesWritten / 1024u),
                static_cast<u32>(stats.bytesDropped),
                ProfileFormatMillisec(stats.slowestFlushCycles, slowest, sizeof(slowest)));
     if (failed || !drained)
     {
-        Con_Printf("WARNING: frame log: %s %s; the capture is incomplete.\n",
+        Con_SafePrintf("WARNING: frame log: %s %s; the capture is incomplete.\n",
                    failed ? "a write failed on" : "timed out writing", s_target.Path());
     }
 }

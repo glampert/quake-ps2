@@ -124,7 +124,12 @@ bool BackgroundWriter::CreateWriterThread(const heap::MemTag tag)
         return false;
     }
 
-    Con_DPrintf("Background writer started at priority %d.\n", thread.initial_priority);
+    // Safe, not Con_DPrintf: the frame log starts this from inside a frame, and Con_Printf can
+    // redraw the screen (debug/frame_log.cpp).
+    if (developer.value != 0.0f)
+    {
+        Con_SafePrintf("Background writer started at priority %d.\n", thread.initial_priority);
+    }
     return true;
 }
 
