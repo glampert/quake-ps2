@@ -261,16 +261,29 @@ paths:
 ## Capture recipe (`ps2_perftest`, ~4 min, debug build)
 
 1. Put `ps2_perftest 1` in `id1/autoexec.cfg` (or `ps2_perftest "1"` in the config). `make run`.
-2. Wait for `PerfRun: complete` / `FLOG#end` in emulog, then copy `emulog.txt` into
-   `build/baselines/<tag>.emulog.txt` before the next launch overwrites it.
+2. Wait for `PerfRun: complete` in emulog (the quit follows), then move `id1/frame_log.qflg` to
+   `build/baselines/<tag>.qflg`: the next capture truncates it. Keep `emulog.txt` beside it as
+   `<tag>.emulog.txt` if the run's console lines matter.
 3. Delete the `autoexec.cfg`. The run turns the `ps2_show_*` panels off and puts them back before
    its quit, so the config comes out as it went in (checked 2026-10-12); armed from the config,
    `ps2_perftest` comes back as 0. Stop PCSX2: after the quit it sits in the BIOS menu.
-4. `src/tools/scripts/frame_log/summarize_flog.py <emulog> --rows build/baselines/<tag>.flog`,
-   then `compare_flog.py <before> <after>`. `frame_budget.py` realigns Server, ClParse,
-   ClScene and Input (they land one row early) and lists each mid-level `FLOG#open` load with its cost
-   (`--all-opens` lists the level loads' too). The open notes are written in perf runs only
-   (`FrameLogNoteOpens`), 64 per log batch.
+4. `src/tools/scripts/frame_log/decode_qflg.py build/baselines/<tag>.qflg -o build/baselines/<tag>.flog`
+   (it says on stderr if rows were dropped, the tail is truncated or the End record is missing),
+   then `summarize_flog.py` and `compare_flog.py <before> <after>`. Every script takes a `.qflg`,
+   a `.flog` or an old emulog, so captures from before the binary log still compare.
+   `frame_budget.py` realigns Server, ClParse, ClScene and Input (they land one row early) and
+   lists each mid-level `FLOG#open` load with its cost (`--all-opens` lists the level loads'
+   too). The open notes are written in perf runs only (`FrameLogNoteOpens`), 64 a row.
+
+- **The binary frame log (2026-12-13, from quake2-ps2's `e4e3d18`)**: rows go to
+  `id1/frame_log.qflg` as copies of the frame's values, written by a background thread
+  (system/appender.h); before, 64-row batches were printed as text from the main loop and the
+  frame each dump stretched was left out of the log. On the Quake II port the PCSX2 A/B against
+  the text log matched in steady EE work and held 233 more steady frames, since each of the ~120
+  dumps had held the main thread ~32 ms; the text log had also lost every load's frames, which
+  are drawn from inside the load, where the main-loop dump never ran. Not yet measured here:
+  the PCSX2 A/B against `build/baselines/` captures is owed. Demo boundaries (`FLOG#map` rows)
+  move with the log, so they only repeat between captures of the same kind.
 
 - If the notes show `gfx/mainmenu.lmp`, `gfx/qplaque.lmp` or `gfx/pause.lmp` mid-demo, a stray
   host key reached PCSX2's USB keyboard and opened the menu. Re-run with focus away from PCSX2.
@@ -281,11 +294,12 @@ paths:
 - **Profiling a release build:** set `-DPS2_QUAKE_PROFILE=1` in the release `CONFIG_DEFS`,
   `rm -rf build/release/src`, `make release run` with `ps2_perftest 1`. Revert and rebuild
   clean afterwards.
-- **Capturing on a console:** the frame log goes to stdout, which nobody reads on a console.
-  Build with `PS2_QUAKE_FRAME_LOG_FILE=1` (profile.h, shipped as 0) and each 64-frame dump is
-  also appended to `id1/frame_log.txt` with one open, write and close, in the frame the log
-  already drops. A profiling release for a console capture:
-  `rm -rf build/release/src && make release CONFIG_DEFS='-DPS2_QUAKE_DEBUG=0 -DPS2_QUAKE_ASSERTS=0 -DPS2_QUAKE_PROFILE=1 -DPS2_QUAKE_FRAME_LOG_FILE=1 -DNDEBUG'`,
+- **Capturing on a console:** since 2026-12-13 every profiling build writes the frame log to
+  `id1/frame_log.qflg` on the drive it runs from (before, it went to stdout and only a
+  `PS2_QUAKE_FRAME_LOG_FILE=1` build appended 64-frame dumps to `frame_log.txt`, on the main
+  thread). A disc build on a console has nowhere to write it. A profiling release for a console
+  capture:
+  `rm -rf build/release/src && make release CONFIG_DEFS='-DPS2_QUAKE_DEBUG=0 -DPS2_QUAKE_ASSERTS=0 -DPS2_QUAKE_PROFILE=1 -DNDEBUG'`,
   then the same `rm -rf` and a plain `make release` afterwards. Keep `ps2_logfile` off for a
   capture: every console print through it is a USB write inside the frames being measured. The
   perf test and the map cycle allow 240 s for a level load, a console's over USB.
@@ -303,8 +317,8 @@ The demos see three levels; this sees all of them. The registered data's 38 took
 (about 17 s a level), and the shareware 9 take about 3.
 
 1. Use the scratch-directory recipe, with `ps2_testmaps 2` in its `autoexec.cfg` (the cvar isn't
-   archived, so the config can't arm it), and back up the card. Wait for `FLOG#end`, then stop
-   PCSX2.
+   archived, so the config can't arm it), and back up the card. Wait for `MapCycle: done`, then
+   stop PCSX2; the capture is the scratch directory's `id1/frame_log.qflg`.
 2. The pass sets up the capture as `ps2_perftest` does, then loads each level in the map cycle's
    order. In each it turns `god` and `notarget` on, then visits `ps2_testmaps_views` (5)
    viewpoints: the spawn first, then each time the intermission camera, deathmatch start or

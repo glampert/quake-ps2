@@ -303,9 +303,10 @@ The rest are scripted runs:
   quits or idles, and the next launch starts another instance beside it.
 - **Launch PCSX2 from a background shell with its stdout to `/dev/null`.** It prints the whole
   emulog there as well (5 MB over a map tour), which swamps the shell's own output. A watcher
-  that polls `emulog.txt` for `FLOG#end` or `MapCycle: done` every 15 s, then kills the process,
-  copies the log into `build/baselines/` and restores the card, ran both tours of 2026-10-22
-  unattended (10.5 minutes each).
+  that polls `emulog.txt` for `PerfRun: complete` or `MapCycle: done` every 15 s, then kills
+  the process, copies the log (and since 2026-12-13 the capture, `id1/frame_log.qflg`, which
+  `FrameLogFinish` has put on the drive by then) into `build/baselines/` and restores the card,
+  ran both tours of 2026-10-22 unattended (10.5 minutes each).
 
 ## Quiet map for renderer work
 

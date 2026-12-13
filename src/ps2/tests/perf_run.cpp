@@ -132,16 +132,16 @@ void BeginPerfCapture()
     }
     Cvar_Set("ps2_frame_log", "1");
 
-    // Every file the run opens gets a line in the log, which is how a load mid-level names
-    // itself. Only these runs ask for them: a map load opens hundreds of files, and each note
-    // is a line the next dump sends through the IOP.
+    // Every file the run opens gets a note in the log, which is how a load mid-level names
+    // itself. Only these runs ask for them, the captures the scripts pair the notes with.
     ps2::debug::FrameLogNoteOpens(true);
 }
 
 void EndPerfCapture()
 {
-    // The frame log writes in batches, so the tail of the run is still buffered. This also marks
-    // the end, which is what tells a completed capture apart from one the emulator cut short.
+    // The frame log writes in the background, so the tail of the run is still buffered: this
+    // waits until it is on the drive. It also marks the end, which is what tells a completed
+    // capture apart from one the emulator cut short.
     ps2::debug::FrameLogFinish();
 
     // Nothing is measured from here on. The frame log goes off whatever it was before the run: a

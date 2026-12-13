@@ -99,6 +99,9 @@ PS2_CXX_SRC =                         \
 	ps2/system/iop_boot.cpp           \
 	ps2/system/video_mode.cpp         \
 	ps2/system/heap.cpp               \
+	ps2/system/appender.cpp           \
+	ps2/system/background_writer.cpp  \
+	ps2/system/file_target.cpp        \
 	ps2/math/vec_mat.cpp              \
 	ps2/net/net.cpp                   \
 	ps2/input/input.cpp               \
@@ -161,6 +164,7 @@ PS2_CXX_SRC =                         \
 	ps2/debug/io_log.cpp              \
 	ps2/debug/debug_menu.cpp          \
 	ps2/debug/profile.cpp             \
+	ps2/debug/frame_log.cpp           \
 	ps2/menu/about_menu.cpp           \
 	ps2/builtin/palette.cpp           \
 	ps2/builtin/qplaque.cpp           \
@@ -205,6 +209,8 @@ SIZE_OPT_CXX_SRC =                    \
 	ps2/renderer/scrap_atlas.cpp      \
 	ps2/system/iop_boot.cpp           \
 	ps2/system/video_mode.cpp         \
+	ps2/system/background_writer.cpp  \
+	ps2/system/file_target.cpp        \
 	ps2/audio/audsrv_device.cpp       \
 	ps2/save/save_api.cpp             \
 	ps2/save/save_device.cpp          \

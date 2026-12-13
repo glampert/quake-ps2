@@ -34,8 +34,8 @@
  *        (COM_FOpenFile) read with fread, and only its open is seen.
  *
  *        The lines stay in RAM until the load ends, then go to stdout and are appended to
- *        <gamedir>/io_log.txt with one open/write/close, as frame_log.txt is. Each boot starts
- *        the file afresh. The console says when a load is being recorded and where it was
+ *        <gamedir>/io_log.txt with one open/write/close: the log's own writes stay out of
+ *        the load they measure. Each boot starts the file afresh. The console says when a load is being recorded and where it was
  *        written: on a console nothing reads stdout. The load trace can't time a load: with
  *        ps2_logfile 1 every line it prints is a write to the drive, ~23 ms over USB.
  *

@@ -348,7 +348,24 @@ stdout and the log, then stops with an error screen.
   the engine's own loader and compares them, as the drive is and throttled to a USB stick's rate.
 - `ps2_perftest 1` (profile builds) plays the three demos with a per-frame timing log, and
   `ps2_testmaps 2` turns a full circle at a few points on every level. The scripts in
-  [src/tools/scripts/frame_log/](src/tools/scripts/frame_log/) summarize and compare the captures.
+  [src/tools/scripts/frame_log/](src/tools/scripts/frame_log/) decode, summarize and compare the
+  captures.
+- **The frame log:** in a profile build, `ps2_frame_log 1` (the perf runs set it) writes one row
+  per frame to `id1/frame_log.qflg` on the drive the game runs from: every profile event's time
+  and the draw, VRAM, chain, loader and sound counters ([profile.cpp](src/ps2/renderer/profile.cpp)).
+  A row is binary, a copy of the frame's 32-bit values with timings as raw cycles, so the main
+  thread formats no text ([frame_log.h](src/ps2/debug/frame_log.h) has the format). It goes into
+  one half of a 64 KB double buffer, and a background thread two priorities below the main one
+  writes the other half to the drive, one open/append/close per flush, while the main thread
+  and the loader sleep ([appender.h](src/ps2/system/appender.h),
+  [background_writer.h](src/ps2/system/background_writer.h)). So no frame waits for the drive,
+  and no row is left out for the log's sake; the `logBusy` and `logFlush` columns say which rows
+  a flush overlapped. A flush starts at half full (about 2 s of rows at 60 fps) or after 2 s,
+  never while the background loader has a request queued unless the buffer is 7/8 full; with
+  both halves taken rows are dropped, counted, and reported by the decoder. The buffers (128 KB)
+  and the thread's stack (16 KB) exist only while the log runs, under the `Debug` heap tag.
+  [decode_qflg.py](src/tools/scripts/frame_log/decode_qflg.py) turns the file into the `FLOG`
+  text rows the other scripts read (they take the `.qflg` directly too).
 - `PS2_QUAKE_LOAD_TRACE` ([load_trace.h](src/ps2/debug/load_trace.h)) traces each step of a level
   load into the log, and `-DPS2_QUAKE_IO_LOG=1` ([io_log.h](src/ps2/debug/io_log.h)) records what each
   load read and how long it took, and from a `.pkz` what came off the drive and how long it spent
@@ -609,7 +626,7 @@ so a run that changes no setting writes it back byte for byte, and `git status` 
 src/
   quake/                QuakeSpasm's C: engine, client, server, QuakeC VM
   ps2/                  the PS2 backend - all new C++ code
-    system/             main() entry point, Sys_* seam, IOP boot, dlmalloc heap
+    system/             main() entry point, Sys_* seam, IOP boot, dlmalloc heap, background file writer
     renderer/           GS front-end, VRAM heap, textures, models, VU1 path
       vu1progs/         VU1 microprograms (.vusl) and their shared frame.vush
     audio/              SNDDMA_* seam, audsrv device, mix ring, CD music streaming

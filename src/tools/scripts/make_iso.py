@@ -71,7 +71,7 @@ MAX_DIR_DEPTH = 8
 # What a run of the game leaves in id1/ (QuakeSpasm writes its screenshots there, spasmNNNN.tga),
 # and what no PS2 build reads.
 SKIPPED_DIRS = {"save"}
-SKIPPED_FILES = {"quake.log", "frame_log.txt", "io_log.txt", "condump.txt"}
+SKIPPED_FILES = {"quake.log", "frame_log.txt", "frame_log.qflg", "io_log.txt", "condump.txt"}
 SKIPPED_TOP_LEVEL_SUFFIXES = {".tga"}
 SKIPPED_SUFFIXES = {".dll", ".so", ".dylib", ".exe"}
 

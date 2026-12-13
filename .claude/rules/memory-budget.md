@@ -123,6 +123,11 @@ Measure with `ps2_memstats` and `hunk_print` before raising any of them.
   Every load peak rose by 0.05-0.06 MB, and the run's worst moment from 26.83 to 26.89 MB (e3m2);
   the hunk, the cache and the pools didn't move. A release build's tables are 1.7 KB smaller
   (no CRCs). The logs are `build/baselines/q1-mapcycle-pkz.emulog.txt` and `-pak.emulog.txt`.
+- **The `Debug` tag** (2026-12-13, with the binary frame log from quake2-ps2): the frame log's
+  two 64 KB buffer halves and the background writer's 16 KB stack (system/appender.h), allocated
+  when `ps2_frame_log` goes on and freed when it goes off, so 144 KB in a perf capture (the perf
+  test, the map cycle's perf pass) and nothing otherwise; the memory pass doesn't turn the log
+  on. Release builds without the profiler have none of it.
 - **The background loader** (tag `Aio`, 2026-11-01, from quake2-ps2): ~18 KB static (its 16 KB
   stack and 32 request slots) and a 40 KB inflate workspace on the heap from the first deflated
   request on, kept (`AioTest` reads `tag Aio holds 40.19 KB after the pass`; with a pkz the

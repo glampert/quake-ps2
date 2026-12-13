@@ -147,10 +147,9 @@ int main(int argc, char ** argv)
             Host_Frame(static_cast<float>(newtime - oldtime));
         }
 
-        // Deliberately outside the scope above: the dump is tens of milliseconds of stdout and
-        // must not land in the timings it is reporting. The frame it stretches is dropped
-        // rather than logged (see FrameLogFlush).
-        ps2::debug::FrameLogFlush();
+        // Outside the scope above, with the frame's work done: starts a frame-log flush when
+        // one is due. The write itself happens on the background writer's thread.
+        ps2::debug::FrameLogUpdate();
 
         // The unattended tests, between frames: they drive the game through the command buffer,
         // which the next Host_Frame runs.

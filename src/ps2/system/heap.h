@@ -27,6 +27,7 @@ enum class MemTag : size_t
     SaveData,  // A save game being written or read: the deflate state, the deflated save, the card icon.
     Pack,      // Compressed game packs (fs/pkz_pack.cpp): directory tables, restart points, inflate buffers.
     Aio,       // The background loader (fs/async_io.cpp): its inflate workspace, staging buffers, the read-ahead ring.
+    Debug,     // Debug and profiling tools: the frame log's buffers and the background writer's stack (system/appender.h).
 
     TagCount,  // Number of entries in this enum. Internal use only.
 };
