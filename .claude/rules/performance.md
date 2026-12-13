@@ -214,6 +214,25 @@ paths:
   map tour every column within code-layout noise (EE +0.06%, Sky -2%). Quake II gained more
   (Particles -13.7%) because its per-particle alpha clamp is one of those clamps; this port's
   particle loop has none.
+- **LTO (`-flto=auto`, the `*_lto` presets, 2026-12-13): not measured here yet.** It costs
+  67 KB of `.text` (release 908 → 976 KB; [memory-budget.md](memory-budget.md)). The release
+  packages ship `release_lto` and `iso_release_lto` from 2026-12-13 (the user's call), on the
+  strength of the Quake II port's numbers: there it was 2.4% less EE work per frame in PCSX2
+  (Server -23%, SndMix -20%, ClScene -7.5%; the renderer's hot stages barely moved), and on the
+  console 1.2-2.1% less CPU work over the demos from USB and HDD alike, with no I-cache
+  regression from its +93 KB of code *(Q2)*. Owed here: the PCSX2 `ps2_perftest` A/B of
+  `profile` against `profile_lto`, a console capture of the same pair (PCSX2 models no cache, so
+  only a console shows what the larger code costs), and the MapCycle of each. Compare console
+  captures on the CPU columns: on Q2 the I/O-bound ones (Input, FsIo, Server, ClParse) moved
+  in opposite directions on USB and HDD between runs of one build. QuakeSpasm's C linked under
+  LTO without a `-Wlto-type-mismatch` (Quake II's game needed two declarations fixed).
+- *(Q2)* **On the console the frame log's flushes drop frames**: in the Quake II port's LTO
+  captures every dropped steady demo frame lay 1-9 frames from a row with `logFlush` (the
+  background writer, `system/appender.h`), at 50-390 ms that no column holds, one flush every
+  ~116 frames; PCSX2 showed none. Not yet traced there (the writer thread's priority, or its
+  fileXio write holding an RPC the main thread waits on, are the suspects). This port has the
+  same writer since 2026-12-13, so until that is fixed, read a console capture's drop count
+  against its `logFlush` rows.
 
 ## What a PCSX2 capture can and can't show
 

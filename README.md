@@ -155,8 +155,10 @@ packaged from local builds, as described below.
 | `PS2_QUAKE_DEBUG` (tests, debug-only code) | in | compiled out | compiled out |
 | `PS2_QUAKE_PROFILE` (profiler, frame log, `ps2_perftest`, the map cycle) | in | compiled out | in |
 
-`release` keeps every debug tool out. `profile` is `release` with the profiler, the frame log
-and the perf runs in, which is what a performance capture runs, on PCSX2 or a console.
+`release` keeps every debug tool out; `release_lto`, the same with link-time optimization, is
+what ships (and `iso_release_lto` its disc build). `profile` is `release` with the profiler, the
+frame log and the perf runs in, which is what a performance capture runs, on PCSX2 or a console;
+`profile_lto` measures the build that ships.
 
 Two variants of those build with **link-time optimization** (`-flto`): `profile_lto` and
 `release_lto`. GCC then optimizes across source files at the link, inlining across them in
@@ -230,8 +232,9 @@ the repository's Actions tab, for 90 days. Downloading it needs a GitHub sign-in
 #### Releases
 
 [make_github_release.sh](src/tools/scripts/make_github_release.sh) `[-f] [-u] [version]` cuts a
-release: the `debug`, `release`, `iso_debug` and `iso_release` presets built from empty trees, each
-config's `quake.elf` packaged with `LICENSE`, [RELEASE_NOTES.txt](misc/RELEASE_NOTES.txt) (its
+release: the `debug`, `release_lto`, `iso_debug` and `iso_release_lto` presets built from empty
+trees (the release package ships the LTO builds, see
+[Build configurations](#build-configurations)), each config's `quake.elf` packaged with `LICENSE`, [RELEASE_NOTES.txt](misc/RELEASE_NOTES.txt) (its
 `@VERSION@` and `@COMMIT@` filled in, so it points to the exact source) and an `id1/` holding the
 default `config.cfg` and an empty `music/` folder, zipped into `github_rel_<version>/`. Each package
 also holds its config's disc build as `quake_disc.elf` and [make_iso.py](src/tools/scripts/make_iso.py),
