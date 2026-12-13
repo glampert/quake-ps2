@@ -145,7 +145,7 @@ def main():
                         help="dump file(s) to read, or addresses directly; stdin if omitted")
     parser.add_argument("-e", "--elf",
                         help="unstripped ELF to resolve against "
-                             "(default: newest build/<config>/quake_unstripped.elf)")
+                             "(default: build/<preset>/quake_unstripped.elf, debug first)")
     parser.add_argument("--addr2line", default=os.environ.get("ADDR2LINE", DEFAULT_ADDR2LINE),
                         help="addr2line to use (default: %s)" % DEFAULT_ADDR2LINE)
     parser.add_argument("--no-inlines", action="store_true",

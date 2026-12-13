@@ -3,8 +3,9 @@
 ## PCSX2 setup and logs
 
 - App: `/Applications/PCSX2.app/Contents/MacOS/PCSX2`, launched as `PCSX2 -batch -elf <elf>`
-  (`make run`). `host:` maps to the ELF's directory, and `make run` symlinks
-  `build/<config>/id1` → the repo's `id1/`.
+  (the `run` target: `cmake --build build/<preset> --target run`). `host:` maps to the ELF's
+  directory, and every build tree links `build/<preset>/id1` → the repo's `id1/` when it is
+  configured.
 - `~/Library/Application Support/PCSX2/inis/PCSX2.ini` needs `[EmuCore] HostFs = true`
   (otherwise "No game data found"). Game stdout needs `[Logging] EnableIOPConsole = true`,
   because ps2sdk stdout goes through IOP fio, plus `EnableFileLogging = true` to land in
@@ -13,12 +14,12 @@
   ASCII (the separator bar as `-----`).
 - **Edit PCSX2.ini only while PCSX2 is closed.** It rewrites the file on exit.
 - Every launch overwrites `emulog.txt`. Copy it out before the next launch if you need it.
-- **An `id1/pakN.pkz` (from `make pkz`) is loaded instead of `pakN.pak`.** The log says `Added
-  packfile host:/id1/pak0.pkz (339 files, compressed)`. Since 2026-11-01 `make pkz` stores the
-  demos (`PKZ_FLAGS`, `pakzip --store-ext .dem`), so they stream through the loader's ring: a pkz
+- **An `id1/pakN.pkz` (from the `pkz` target) is loaded instead of `pakN.pak`.** The log says `Added
+  packfile host:/id1/pak0.pkz (339 files, compressed)`. Since 2026-11-01 the `pkz` target stores the
+  demos (`Q1_PKZ_FLAGS`, `pakzip --store-ext .dem`), so they stream through the loader's ring: a pkz
   made before has them deflated, and `developer 1` then shows no `Read-ahead stream on demoN.dem`
   line at a demo's start. To test the pak path, move the pkz out of
-  `id1/`, and don't leave a stale one behind after changing a pak: `make pkz` redoes a pkz only
+  `id1/`, and don't leave a stale one behind after changing a pak: the `pkz` target redoes a pkz only
   when its pak is newer. A pak has no such line (QuakeSpasm prints none).
 - **An ELF path of 152 characters or more never reaches `main()`.** PCSX2 passes it to the BIOS
   as `host:<absolute path>`, and from 152 characters (that string's length) the BIOS's loader
@@ -63,8 +64,8 @@
   at gamma 1, 62.9 at `gamma 0.5`, 87.7 with `contrast 2` as well, and the menus drawn at
   `gamma 0.6` read 51.3 against the demo behind them. A change applies at the next frame, so one
   `w10` before the `screenshot` is enough.
-- Launching PCSX2 by hand on a release build needs `build/release/id1`, which `make release
-  run` creates: `ln -s $PWD/id1 build/release/id1`.
+- Launching PCSX2 by hand needs `build/<preset>/id1`, which configuring the tree creates (it
+  was `make run` that made it, before CMake).
 - The user may be at the machine while a run is up, and may close it. Don't relaunch PCSX2
   after they close a run without a reason.
 - **Other projects on this machine run PCSX2 too.** doom3-bfg-ps2's test runners launch batches,
@@ -97,14 +98,16 @@
   fps`. With nothing rendered it measured 970 fps (about 1 ms of EE time per frame) on
   2026-10-06; PCSX2 doesn't model the EE cache, so treat it as a rough baseline.
 - `path` lists the search path and `mods` the directories next to the ELF (on `host:` that
-  is `build/<config>/`: `id1`, `irx`, `miniz`, `src`), which shows `opendir` works.
-- `make run RUN_ARGS="..."` puts arguments on the game's command line through PCSX2's
-  `-gameargs`, e.g. `RUN_ARGS="-heapsize 20480"`. PCSX2 passes them without a program name in
+  is `build/<preset>/`: `id1` beside the build tree's own directories), which shows `opendir`
+  works.
+- `-DQ1_RUN_ARGS="..."` at configure time puts arguments on the `run` target's command line
+  through PCSX2's `-gameargs`, e.g. `cmake --preset debug -DQ1_RUN_ARGS="-heapsize 20480"`
+  (`-DQ1_RUN_ARGS=` clears it). PCSX2 passes them without a program name in
   `argv[0]`; `main.cpp` adds one, since QuakeSpasm reads options from `argv[1]` on. For runs
   that shouldn't overwrite `emulog.txt`, launch PCSX2 directly with `-logfile <path>`.
 - **`+commands` do nothing with the shareware data.** `stuffcmds` reads the `cmdline` cvar,
   and `COM_CheckRegistered` only fills it when `gfx/pop.lmp` (the registered pak1) is found,
-  as in id's Quake. `RUN_ARGS="+map e1m1"` boots into the demo loop. Use `id1/autoexec.cfg`.
+  as in id's Quake. `Q1_RUN_ARGS="+map e1m1"` boots into the demo loop. Use `id1/autoexec.cfg`.
 - `-dedicated` doesn't work: QuakeSpasm stops with "Network not available!" when no driver but
   loopback comes up. A normal run's `map e1m1` already exercises the server, QuakeC and
   physics, with the client attached.
@@ -187,12 +190,15 @@ The rest are scripted runs:
   `ps2_logfile 1` in the image's `autoexec.cfg`, and read what the run left with `hdiutil attach
   -readonly -nobrowse -mountpoint <dir> -imagekey diskimage-class=CRawDiskImage <image>`, then
   `hdiutil detach <dir>`. Edit the ini only with PCSX2 closed, and restore it after.
-- **Disc builds** (`make iso`, `make iso_dbg`; the Quake II port's testing-storage-boot.md has the
-  Quake II side): `make iso_dbg run` boots `build/iso_debug/quake.iso` as a disc (`PCSX2 -batch
+- **Disc builds** (the `iso_*-image` presets, or the `iso` target; the Quake II port's
+  testing-storage-boot.md has the Quake II side): `cmake --build build/iso_debug --target run`
+  makes and boots `build/iso_debug/quake.iso` as a disc (`PCSX2 -batch
   -- <iso>`, `-fastboot` for a script). PCSX2 points `host:` at the image's directory, so
   `quake.log` lands beside the image. A disc build saves and reads config.cfg on the card, so
   back the card up first. **Script a session with the disc's own `autoexec.cfg`:**
-  `make iso_dbg ISO_DATA=<dir>` on a scratch `id1/` of file symlinks (make_iso.py follows a
+  the `iso` target of a tree configured with `-DQ1_ISO_DATA=<dir>` (`cmake --preset iso_debug
+  -B build/iso_debug_t -DQ1_ISO_DATA=<dir>`, then `cmake --build build/iso_debug_t --target iso`)
+  on a scratch `id1/` of file symlinks (make_iso.py follows a
   linked file, but not a linked directory, so link `music/`'s files one by one) beside an
   `autoexec.cfg`; the real `id1/` is never touched. First run (2026-11-22, debug, registered pkz
   data and the .adp soundtrack, a 110 MiB image): mounted in 50 ms (16 files), game data at
@@ -206,8 +212,9 @@ The rest are scripted runs:
   drive freshly formatted by format_usb_drive.sh) the same day: it works. Still owed: OPL from
   the HDD or a share, OPL's VMC and PADEMU modes, and a perf capture from a disc.
 - **Compressed packs**: a scratch `id1/` of pkz symlinks and the map cycle, in a debug build, which
-  checks the CRC of every file it reads from a pkz. `make pkz PAK_DIR=<dir>` on a directory of pak
-  symlinks writes the pkz beside them, outside `id1/`. On 2026-10-18 the 9 shareware levels loaded
+  checks the CRC of every file it reads from a pkz. The `pkz` script on a directory of pak symlinks
+  (`cmake -DPAKZIP=build/tools/pakzip -DPAK_DIR=<dir> "-DPKZ_FLAGS=--store-ext;.dem" -P
+  cmake/scripts/pkz.cmake`) writes the pkz beside them, outside `id1/`. On 2026-10-18 the 9 shareware levels loaded
   from `pak0.pkz` alone (`Playing shareware version.`, so the shareware check still passes) and
   the 38 registered ones from both, clean, and the USB image recipe above, with only the pkz on
   it, booted from `mass0:` and changed levels under the plaque. For `COM_Game_f`'s `PS2_PkzClose`:
@@ -350,7 +357,7 @@ The rest are scripted runs:
   **Re-run before investigating.** On the Quake II port, across three identical 39-map
   cycles, one died, one was clean, and one logged it and still finished.
 
-## Host harnesses (runtime logic only; `make` stays the compile check)
+## Host harnesses (runtime logic only; the preset build stays the compile check)
 
 - **Renderer sources:** in the scratchpad, make a `fakeinc/` with four headers and compile
   with `-Ifakeinc -I<repo>/src` (quoted includes miss the source's own dir, so `-I` order

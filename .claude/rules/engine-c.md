@@ -21,7 +21,8 @@ paths:
   and newlib's float `atan2f`, `atanf` and `tanf`. QuakeSpasm's own `double` time (`realtime`,
   `cl.time`, `Sys_DoubleTime`) stays until profiling says otherwise.
 - `Sys_Error` and `Host_Error` are `FUNC_NORETURN` here (unlike Quake II's `Sys_Error`).
-- A changed `.c` here needs only `make`. There is no separate engine build.
+- A changed `.c` here needs only the preset's build (`cmake --build build/debug`). There is no
+  separate engine build.
 - Files the PS2 doesn't build are deleted, not left behind. A file QuakeSpasm keeps only as
   declarations (`bgmusic.h`, `snd_codec.h`, `image.h`) stays because the backend defines what
   it declares.

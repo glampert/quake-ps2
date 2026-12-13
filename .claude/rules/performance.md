@@ -35,7 +35,7 @@ paths:
   per load: the BSP and its brush models, sprites, monster models, sounds, the track), which
   takes 0.83-1.26 s of `ClParse`, 0.18-0.24 s of it `FsIo`. No steady frame dropped; the
   worst took 12.5 ms. `Music` doubled to 280 µs against `q1-fxrand` because `id1/music` now
-  holds the CD rip as 44.1 kHz WAVs with no `.adp` (`make music` encodes them).
+  holds the CD rip as 44.1 kHz WAVs with no `.adp` (the `music` target encodes them).
 - **Clock compares in float (2026-10-09, `q1-timers.*` against `q1-probes-adp.*`, both with
   the `.adp` soundtrack):** the soft-float counter (below) found the demos making ~1,450
   soft-float calls a frame, nearly all of them a float time compared with the double `cl.time`
@@ -168,9 +168,9 @@ paths:
   stick ran 460-580 KB/s with 8 KB clusters and 650-790 KB/s with 32 KB. The HDD read at ~1.35
   MB/s or 6-8 MB/s, the fast runs following a read of the bytes just before them (the drive's
   read-ahead).
-- **Timing loads on a console:** a release build with the I/O log,
-  `rm -rf build/release/src && make release CONFIG_DEFS='-DPS2_QUAKE_DEBUG=0 -DPS2_QUAKE_ASSERTS=0 -DPS2_QUAKE_PROFILE=0 -DNDEBUG -DPS2_QUAKE_IO_LOG=1'`,
-  then the same `rm -rf` and a plain `make release` afterwards. Start each load by a level change
+- **Timing loads on a console:** a release build with the I/O log, in a tree of its own:
+  `cmake --preset release -B build/release_iolog -DQ1_EXTRA_DEFINES=PS2_QUAKE_IO_LOG=1`, then
+  `cmake --build build/release_iolog`. Start each load by a level change
   or from the load menu: a `map` (the console's, or New Game) raises no plaque and isn't logged.
   The file is written when a load ends, and the in-game console says where. Keep `ps2_logfile`
   off: its writes would land in the load. A console whose HDD holds the game data loads from it;
@@ -203,7 +203,8 @@ paths:
   implied: GCC 15.2 emits a bare `sqrt.s` for `sqrtf`, `abs.s` for `fabsf`, `min.s` for
   `fminf` and `rsqrt.s` for `1.0f / sqrtf(x)`, with or without the flag. libgcc's soft-float
   doubles are IEEE, NaN and signed zeros included.
-- **The FP flags** (`EE_FPFLAGS` in the Makefile since 2026-11-21: `-fno-math-errno
+- **The FP flags** (`Q1_FPFLAGS` in cmake/Q1Config.cmake, the Makefile's `EE_FPFLAGS` from
+  2026-11-21: `-fno-math-errno
   -fno-trapping-math -fno-signed-zeros`, as on the Quake II port). `-fno-signed-zeros` does
   the work: float clamps written as compare-and-select become branchless `min.s`/`max.s`,
   and `x + 0.0f` folds. Release: 98 functions, -813 instructions, -3.2 KB of text, and 6 fewer
@@ -260,7 +261,8 @@ paths:
 
 ## Capture recipe (`ps2_perftest`, ~4 min, debug build)
 
-1. Put `ps2_perftest 1` in `id1/autoexec.cfg` (or `ps2_perftest "1"` in the config). `make run`.
+1. Put `ps2_perftest 1` in `id1/autoexec.cfg` (or `ps2_perftest "1"` in the config). Build and
+   run a profiling preset: `cmake --build build/profile --target run` (or `debug`, `profile_lto`).
 2. Wait for `PerfRun: complete` in emulog (the quit follows), then move `id1/frame_log.qflg` to
    `build/baselines/<tag>.qflg`: the next capture truncates it. Keep `emulog.txt` beside it as
    `<tag>.emulog.txt` if the run's console lines matter.
@@ -291,16 +293,14 @@ paths:
   [testing-pcsx2.md](testing-pcsx2.md), with `ps2_perftest 1` in its `autoexec.cfg`. The run's
   quit writes `config.cfg` there, but with saves on the card (`ps2_savedevice mc`) it also
   rewrites the card's copy: back up and restore `memcards/Mcd001.ps2`.
-- **Profiling a release build:** set `-DPS2_QUAKE_PROFILE=1` in the release `CONFIG_DEFS`,
-  `rm -rf build/release/src`, `make release run` with `ps2_perftest 1`. Revert and rebuild
-  clean afterwards.
+- **Profiling a release build:** that is the `profile` preset (`profile_lto` for the LTO code),
+  release's flags with `PS2_QUAKE_PROFILE=1`: `cmake --workflow --preset profile`, then the
+  `run` target with `ps2_perftest 1`.
 - **Capturing on a console:** since 2026-12-13 every profiling build writes the frame log to
   `id1/frame_log.qflg` on the drive it runs from (before, it went to stdout and only a
   `PS2_QUAKE_FRAME_LOG_FILE=1` build appended 64-frame dumps to `frame_log.txt`, on the main
   thread). A disc build on a console has nowhere to write it. A profiling release for a console
-  capture:
-  `rm -rf build/release/src && make release CONFIG_DEFS='-DPS2_QUAKE_DEBUG=0 -DPS2_QUAKE_ASSERTS=0 -DPS2_QUAKE_PROFILE=1 -DNDEBUG'`,
-  then the same `rm -rf` and a plain `make release` afterwards. Keep `ps2_logfile` off for a
+  capture is `build/profile/quake.elf` (or `profile_lto`'s). Keep `ps2_logfile` off for a
   capture: every console print through it is a USB write inside the frames being measured. The
   perf test and the map cycle allow 240 s for a level load, a console's over USB.
 - **A PAL console runs at 50 Hz** with `ps2_video_mode auto`, the console's own standard, so its
@@ -346,8 +346,10 @@ The demos see three levels; this sees all of them. The registered data's 38 took
 
 ## Codegen A/B across the backend (no tree edits)
 
-- Baseline: `make release`, then snapshot `build/release/src/ps2/**/*.o` to the scratchpad.
-- Take the exact compile line from `make -n <obj>` (or `make -n -W <file>`).
+- Baseline: `cmake --build build/release`, then snapshot
+  `build/release/CMakeFiles/q1_cxx.dir/src/ps2/**/*.obj` to the scratchpad.
+- Take the exact compile line from `build/release/compile_commands.json`, or
+  `ninja -C build/release -t commands <object>`.
   `SIZE_OPT_CXX_SRC` objects get **`-Os` per object**, and an ad-hoc `-O3` shows dozens of
   spurious diffs. Always build a **control** set with unmodified headers first and require
   zero diffs against the baseline.
@@ -367,7 +369,7 @@ What a frame log can't show is which code pays for `double`: it runs as libgcc c
   2026-10-09), e.g. `double __wrap___adddf3(double a, double b) { Count(0,
   __builtin_return_address(0)); return __real___adddf3(a, b); }`. `Count` bumps a hash table
   keyed by return address and kind, and an `atexit` handler prints it as `SFC,` lines.
-- Take the debug link line (`make -n -B | grep -- "-o build/debug/quake_unstripped.elf"`), add
+- Take the debug link line (`ninja -C build/debug -t commands quake_unstripped.elf | tail -1`), add
   the object and `-Wl,--wrap=__<name>` for every routine, link to the scratchpad and strip.
 - Run it as the perf run (its quit runs the `atexit`) or as a live map that ends in `quit`.
 - `addr2line -f -i` on each return address minus 8 (the `jal` and its delay slot) gives the

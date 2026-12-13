@@ -150,3 +150,9 @@ Measure with `ps2_memstats` and `hunk_print` before raising any of them.
   the levels leave. A smaller hunk would trade that room for models and sounds evicted and read
   back mid-level (`Mod_Extradata`, `S_LoadSound`), a hitch each.
 - Load-time and debug-only sources build `-Os` (`SIZE_OPT_CXX_SRC`), which is RAM for level data.
+- **The LTO builds' code is 67 KB larger** (2026-12-13: release `.text` 908 → 976 KB, profile
+  947 → 1008 KB; data and rodata ~2 KB smaller), from inlining across files; the `-Os` files keep
+  their size optimization. That much less heap for a level. On the Quake II port that cost the
+  MapCycle's worst moment 0.09 MB *(Q2)*. No MapCycle has been run on an LTO build here yet: the
+  map cycle runs in the profiling builds (since 2026-12-13), so `profile` against `profile_lto`
+  measures it.

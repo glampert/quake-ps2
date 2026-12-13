@@ -8,13 +8,13 @@
  *        in iop_boot.cpp).
  *
  *        PS2_QUAKE_IO_LOG is 0 in the repository, and every hook then compiles to nothing. For a
- *        test build pass -DPS2_QUAKE_IO_LOG=1 in CONFIG_DEFS, after clearing the objects (make
- *        doesn't track flags):
+ *        test build, configure a tree of its own beside the preset's with the define added:
  *
- *          rm -rf build/release/src && make release CONFIG_DEFS='-DPS2_QUAKE_DEBUG=0 -DPS2_QUAKE_ASSERTS=0 -DPS2_QUAKE_PROFILE=0 -DNDEBUG -DPS2_QUAKE_IO_LOG=1'
+ *          cmake --preset release -B build/release_iolog -DQ1_EXTRA_DEFINES=PS2_QUAKE_IO_LOG=1
+ *          cmake --build build/release_iolog
  *
- *        and the same rm -rf and a plain make release afterwards. A release build it is: a debug
- *        build also checks the CRC of every file it reads from a pkz.
+ *        A release build it is: a debug build also checks the CRC of every file it reads from a
+ *        pkz.
  *
  *        A load is the loading plaque's lifetime (PS2_LoadingScreenBegin to End): a level change,
  *        a game loaded from the menu, the demo loop's next demo. A "map" disconnects first and

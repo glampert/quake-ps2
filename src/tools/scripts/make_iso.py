@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ================================================================================================
 # File: make_iso.py
-# Brief: Packages a disc build of the game (make iso / make iso_dbg) and your own game data into a
+# Brief: Packages a disc build of the game (the iso_* presets) and your own game data into a
 #        PS2 disc image, for Open PS2 Loader (OPL) or for booting in PCSX2.
 #
 # The repository ships no game data, so the image is made from the player's own id1/. This is a
@@ -29,8 +29,8 @@
 
 """Create a PS2 disc image from a disc build of the game and an id1 directory.
 
-Build the ELF with `make iso` (release) or `make iso_dbg` (debug), which also run this script on
-the repository's id1/. To make an image from other files:
+Build the ELF with a disc build's image preset, e.g. `cmake --workflow --preset
+iso_release-image` (or iso_debug-image), which also runs this script on the repository's id1/. To make an image from other files:
 
     make_iso.py --elf quake.elf --data /path/to/id1 -o quake.iso
 
@@ -456,13 +456,13 @@ def SystemCnf(bootName, vmode):
 
 def CheckElf(elf, anyElf):
     if not elf.is_file():
-        raise ValueError(f"{elf} is missing; build it with 'make iso' or 'make iso_dbg'")
+        raise ValueError(f"{elf} is missing; build it with 'cmake --workflow --preset iso_release' (or another iso_* preset)")
     data = elf.read_bytes()
     if data[:4] != b"\x7fELF":
         raise ValueError(f"{elf} is not an ELF")
     if not anyElf and DISC_BUILD_MARKER not in data:
         raise ValueError(f"{elf} is not a disc build, so it wouldn't find its data on the disc; "
-                         f"build it with 'make iso' or 'make iso_dbg' (or pass --any-elf)")
+                         f"build it with an iso_* preset (or pass --any-elf)")
 
 
 def CreateImage(elf, gameData, output, force=False, uncompressedPaks=False,

@@ -4,7 +4,7 @@
  *        (cdaudio.h). QuakeSpasm plays a map's track off the disc when it can, and otherwise from
  *        a loose music/trackNN file through its codec libraries (bgmusic.c). The PS2 port reads
  *        no audio CD and has no codec layer: CDAudio_Play always declines, and BGM_* streams
- *        music/trackNN.adp - SPU2 ADPCM, what `make music` encodes - or, when that hasn't been
+ *        music/trackNN.adp - SPU2 ADPCM, what the `music` target encodes - or, when that hasn't been
  *        made, the trackNN.wav itself, through a MusicStream (music_stream.h).
  *
  *        What it decodes goes into the mixer's raw-sample channel, s_rawsamples in snd_dma.c,
@@ -55,8 +55,8 @@ using ps2::audio::MusicStream;
 constexpr int kMaxTrack = 99;
 
 // The files a track's music can come from, tried in this order in each game directory: the .adp
-// `make music` encodes, then the plain .wav it encodes from, for whoever hasn't run it. A
-// ripper's capitalised Track02.wav is tried too, as `make music` accepts it: FAT and macOS hosts
+// `music` target encodes, then the plain .wav it encodes from, for whoever hasn't run it. A
+// ripper's capitalised Track02.wav is tried too, as that target accepts it: FAT and macOS hosts
 // ignore case anyway, but PCSX2 on a case-sensitive host does not.
 constexpr const char * kTrackFiles[] = {
     "music/track%02d.adp",

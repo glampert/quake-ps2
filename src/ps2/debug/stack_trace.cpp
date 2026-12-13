@@ -332,7 +332,7 @@ Q_COLD_FUNC void PrintStackTrace()
     // The ELF that runs is stripped; its symbols stay in the _unstripped one built
     // beside it, which is what these addresses resolve against.
     DumpPrintf("%s", "Resolve with: mips64r5900el-ps2-elf-addr2line -f -C -e "
-                     "build/<config>/quake_unstripped.elf <addr>\n");
+                     "build/<preset>/quake_unstripped.elf <addr>\n");
     DumpPrintf("%s", "------------------------- STACK TRACE -------------------------\n");
 }
 

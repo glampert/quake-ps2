@@ -4,7 +4,7 @@
  * Brief: Streams one music file off disk and decodes it to 16-bit stereo PCM on demand,
  *        never holding more of it in memory than two read buffers. Two formats:
  *
- *         - id1/music/trackNN.adp, SPU2 ADPCM (layout in spu_adpcm.h), what `make music`
+ *         - id1/music/trackNN.adp, SPU2 ADPCM (layout in spu_adpcm.h), what the `music` target
  *           produces: two 32 KB buffers hold ~2.6 s at 22050Hz.
  *         - id1/music/trackNN.wav, 16-bit PCM, mono or stereo, the fallback for when
  *           the .adp hasn't been made. 3.5x the bytes per second (7x for a 44.1kHz CD rip),

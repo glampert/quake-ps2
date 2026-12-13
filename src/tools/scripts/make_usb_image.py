@@ -23,7 +23,7 @@ Image layout:
                                ADP music, and the WAV of a track without one; of a
                                pakN.pak/pakN.pkz pair, the pkz unless --uncompressed-paks)
 
-Run `make` and `make release` first. In PCSX2, select this .img as the USB Mass Storage
+Build the debug and release presets first (cmake --workflow --preset debug, then release). In PCSX2, select this .img as the USB Mass Storage
 Device backing image, then launch either ELF from uLaunchELF. Exit PCSX2 before replacing
 an image it has attached.
 """
@@ -63,8 +63,7 @@ def ValidateSources(repoRoot):
     for config in ("debug", "release"):
         elf = repoRoot / "build" / config / "quake.elf"
         if not elf.is_file():
-            command = "make" if config == "debug" else "make release"
-            raise ValueError(f"{elf} is missing; run '{command}' first")
+            raise ValueError(f"{elf} is missing; run 'cmake --workflow --preset {config}' first")
     return gameData
 
 

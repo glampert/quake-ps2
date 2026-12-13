@@ -14,7 +14,7 @@
  *        copies from the head slot and sleeps only when it has not landed yet, which on a USB
  *        stick means the loader fell more than the ring behind. A demo reads ~3 KB/s, so its
  *        ring is 64 KB, what the stdio buffer it replaces held; ps2_readahead_kb caps a stream's
- *        ring for anything else that may come to use one. `make pkz` stores the demos (pakzip
+ *        ring for anything else that may come to use one. The `pkz` target stores the demos (pakzip
  *        --store-ext .dem) so that a pkz's are eligible: a deflated entry has no byte range to
  *        read and keeps the plain stream.
  *

@@ -158,8 +158,8 @@ over from the Quake II port unchanged; the facts marked *(Q2)* were measured the
   `-fsanitize=integer`) checked 180 cases, full-scale samples of both signs and fades laid in one
   pass or two, across the ring's wrap: within the gain's 1/16384 (2 LSB at full scale),
   monotonic, ending 1/8192 from silence.
-- **WAV fallback (the user's request, for whoever skips `make music`):** per game directory,
-  `trackNN.adp`, then `trackNN.wav`, then `Track%02d.wav` (as `make music` accepts; FAT and
+- **WAV fallback (the user's request, for whoever skips the `music` target):** per game directory,
+  `trackNN.adp`, then `trackNN.wav`, then `Track%02d.wav` (as the `music` target accepts; FAT and
   macOS hosts ignore case anyway); every name in one directory before the next, so a mod's
   track wins whatever its format, as in `bgmusic.c`. Loose files only, never from a pak. The
   format comes from the header (`"Q2MU"` or RIFF/WAVE), not the extension. Only a *missing*
