@@ -144,7 +144,9 @@
 
 The rest are scripted runs:
 
-- **Map cycle** (debug builds): `ps2_testmaps 1` in `autoexec.cfg`. It lists every level in the
+- **Map cycle** (debug and profile builds; debug-only before 2026-12-13): `ps2_testmaps 1` in
+  `autoexec.cfg`. A profile build runs release's code, so `profile` against `profile_lto` measures
+  what LTO's larger code costs a level. It lists every level in the
   paks (the campaign in play order, then the rest alphabetically: pak1's dm1-dm6), names the
   campaign maps the data lacks, loads each for 8 s (`ps2_testmaps_dwell`), prints three
   `MapCycle [n/N] <map> <pak>` lines per map (hunk, cache, backend tags, heap peak, RAM free; the

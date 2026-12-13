@@ -444,9 +444,9 @@ void VID_Init()
     ps2::test::RegisterPerfTestCvar();
 #if PS2_QUAKE_DEBUG || PS2_QUAKE_PROFILE
     ps2::test::RegisterTestQuitCvar();
+    ps2::test::InitMapCycle();
 #endif // PS2_QUAKE_DEBUG || PS2_QUAKE_PROFILE
 #if PS2_QUAKE_DEBUG
-    ps2::test::InitMapCycle();
     ps2::test::InitAioTest();
 #endif // PS2_QUAKE_DEBUG
 

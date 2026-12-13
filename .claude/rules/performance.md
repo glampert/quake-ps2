@@ -311,7 +311,7 @@ paths:
   50 Hz: the same work per frame, a smaller budget.
 - `build/baselines/` is untracked and local, holding captures, summaries and config backups.
 
-## Every level: the map cycle's perf pass (`ps2_testmaps 2`, debug build)
+## Every level: the map cycle's perf pass (`ps2_testmaps 2`, debug or profile build)
 
 The demos see three levels; this sees all of them. The registered data's 38 took 10.8 minutes
 (about 17 s a level), and the shareware 9 take about 3.

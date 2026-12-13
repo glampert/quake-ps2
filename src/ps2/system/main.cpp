@@ -153,8 +153,10 @@ int main(int argc, char ** argv)
 
         // The unattended tests, between frames: they drive the game through the command buffer,
         // which the next Host_Frame runs.
-#if PS2_QUAKE_DEBUG
+#if PS2_QUAKE_DEBUG || PS2_QUAKE_PROFILE
         ps2::test::RunMapCycle();
+#endif // PS2_QUAKE_DEBUG || PS2_QUAKE_PROFILE
+#if PS2_QUAKE_DEBUG
         ps2::test::RunAioTest();
 #endif // PS2_QUAKE_DEBUG
 #if PS2_QUAKE_PROFILE

@@ -16,10 +16,15 @@
  *          levels; this sees all of them, sampled: enough to show whether a level sits over the
  *          60 fps budget and which spot in it, though not that none ever dips.
  *
+ *        Built into the debug and the profile builds: the memory it measures depends on the
+ *        code's size, so the optimized builds have to be measurable too (profile_lto against
+ *        profile), and the perf pass is best run on the optimized code. It needs only the
+ *        heap's statistics, which every build keeps.
+ *
  * This source code is released under the GNU GPL v2 license.
  * ================================================================================================ */
 
-#if PS2_QUAKE_DEBUG
+#if PS2_QUAKE_DEBUG || PS2_QUAKE_PROFILE
 namespace ps2::test {
 
 // Registers the "ps2_testmaps", "ps2_testmaps_dwell" and "ps2_testmaps_views" cvars and the
@@ -46,4 +51,4 @@ void InitMapCycle();
 void RunMapCycle();
 
 } // namespace ps2::test
-#endif // PS2_QUAKE_DEBUG
+#endif // PS2_QUAKE_DEBUG || PS2_QUAKE_PROFILE

@@ -12,7 +12,7 @@
 
 #include "ps2/common.h"
 
-#if PS2_QUAKE_DEBUG
+#if PS2_QUAKE_DEBUG || PS2_QUAKE_PROFILE
 #include "ps2/tests/map_cycle.h"
 #include "ps2/tests/perf_run.h"
 #include "ps2/tests/test_quit.h"
@@ -879,4 +879,4 @@ void RunMapCycle()
 }
 
 } // namespace ps2::test
-#endif // PS2_QUAKE_DEBUG
+#endif // PS2_QUAKE_DEBUG || PS2_QUAKE_PROFILE

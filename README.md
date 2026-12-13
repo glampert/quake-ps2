@@ -342,8 +342,8 @@ stdout and the log, then stops with an error screen.
 
 **Tests and traces**, armed by cvars and build flags (see [CVARS.md](CVARS.md)):
 
-- `ps2_testmaps 1` (debug builds) loads every level in turn and reports what each costs in RAM and
-  in the GS texture heap.
+- `ps2_testmaps 1` (debug and profile builds) loads every level in turn and reports what each
+  costs in RAM and in the GS texture heap.
 - `ps2_testaio 1` (debug builds) reads a list of files through the background loader and through
   the engine's own loader and compares them, as the drive is and throttled to a USB stick's rate.
 - `ps2_perftest 1` (profile builds) plays the three demos with a per-frame timing log, and

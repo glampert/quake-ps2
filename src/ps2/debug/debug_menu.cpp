@@ -163,12 +163,14 @@ void StartPerfTest()
 }
 #endif // PS2_QUAKE_PROFILE
 
-#if PS2_QUAKE_DEBUG
+#if PS2_QUAKE_DEBUG || PS2_QUAKE_PROFILE
 void StartMapCycle()
 {
     StartTest("ps2_testmaps");
 }
+#endif // PS2_QUAKE_DEBUG || PS2_QUAKE_PROFILE
 
+#if PS2_QUAKE_DEBUG
 void StartAioTest()
 {
     StartTest("ps2_testaio");
@@ -192,8 +194,10 @@ const Row kRows[] = {
 #if PS2_QUAKE_PROFILE
     { "Start perf test",      "the demos, with the frame log on",      nullptr,         StartPerfTest,  nullptr   },
 #endif // PS2_QUAKE_PROFILE
-#if PS2_QUAKE_DEBUG
+#if PS2_QUAKE_DEBUG || PS2_QUAKE_PROFILE
     { "Start map cycle",      "every level, and what each one takes",  nullptr,         StartMapCycle,  nullptr   },
+#endif // PS2_QUAKE_DEBUG || PS2_QUAKE_PROFILE
+#if PS2_QUAKE_DEBUG
     { "Start loader test",    "reads files in the background, compares", nullptr,       StartAioTest,   nullptr   },
 #endif // PS2_QUAKE_DEBUG
 };
