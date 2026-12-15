@@ -15,6 +15,7 @@
 
 #include "ps2/input/keyboard.h"
 #include "ps2/fs/async_io.h"
+#include "ps2/system/appender.h"
 #include "ps2/system/iop_boot.h"
 #include "ps2/system/sys.h"
 #include "ps2/common.h"
@@ -332,7 +333,7 @@ bool Keyboard::NextEvent(Event & event)
     // frames stalled ~300 ms every 640 ms that way (its music reader of the time). The driver
     // keeps the keys queued, so they are picked up once the read is done; checked per read, since
     // each one sleeps and lets the loader start.
-    if (aio::Pending())
+    if (aio::Pending() || sys::BackgroundWriterBusy())
     {
         return false;
     }
