@@ -852,6 +852,21 @@ inline void DepthRangeFor(DrawFlags flags, float * outScale, float * outOffset)
     const float s = HasDrawFlag(flags, DrawFlags::DepthHack) ? vu1::kDepthHackScale : 1.0f;
     *outScale  = vu1::kGsDepthScale * s;
     *outOffset = vu1::kGsDepthScale * (2.0f - s);
+    // Reserve two Z16 units at the far endpoint; the near endpoint stays
+    // unchanged. A coincident inline brush can then be moved two depth
+    // units behind the world without either endpoint overflowing. Apply
+    // the identical transform in every material pass: otherwise a brush
+    // lightmap could darken the world surface that occluded its base pass.
+    constexpr float halfBias = 2.0f / 32.0f;
+    if (!HasDrawFlag(flags, DrawFlags::DepthHack))
+    {
+        *outScale -= halfBias;
+        *outOffset += halfBias;
+        if (HasDrawFlag(flags, DrawFlags::BrushDepthBias))
+        {
+            *outOffset -= 2.0f * halfBias;
+        }
+    }
 }
 
 // The 6 qwords of state every batch opens with: a GIF tag announcing five A+D register writes,

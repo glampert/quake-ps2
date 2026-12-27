@@ -58,8 +58,9 @@ void ReleaseAtlases();
 // Rebuilds the surface's block if its lighting changed since it was baked - a light style that
 // moved, or a dynamic light touching it this frame or the last - and marks its atlas for
 // re-upload. QuakeSpasm's R_RenderDynamicLightmaps. Call once per visible lit surface per frame,
-// before the lightmap pass, after R_AnimateLight and R_PushDlights have run.
-void UpdateSurface(msurface_t & surf);
+// before the lightmap pass, after R_AnimateLight and R_PushDlights have run. Inline brush models
+// supply the same model-space lights used to mark their surfaces.
+void UpdateSurface(msurface_t & surf, const dlight_t * lights = cl_dlights);
 
 // Atlases in use by the current map, and the texture to bind for one. Indices are the surfaces'
 // lightmaptexturenum.

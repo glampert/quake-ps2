@@ -46,6 +46,7 @@ enum class DrawFlags : u32
     Warped        = 1 << 7, // Run the warp block on VU1: UVs arrive in raw texels and animate there.
     WarpFlowing   = 1 << 8, // With Warped: also drift the surface along S (SURF_FLOWING).
     DepthOnly     = 1 << 9, // Writes depth alone, the colour left as it was: the sky's surfaces.
+    BrushDepthBias = 1 << 10, // Small negative Z bias for opaque inline BSP models.
 };
 
 constexpr DrawFlags operator|(DrawFlags a, DrawFlags b)

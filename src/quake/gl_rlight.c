@@ -148,6 +148,7 @@ start:
 		{
 			if (surf->dlightframe != r_dlightframecount) // not dynamic until now
 			{
+				memset(surf->dlightbits, 0, sizeof(surf->dlightbits)); // [PS2_QUAKE]: clear all 64 light bits on the first mark of a frame.
 				surf->dlightbits[num >> 5] = 1U << (num & 31);
 				surf->dlightframe = r_dlightframecount;
 			}
