@@ -142,6 +142,9 @@ static cvar_t s_mipBias   = ps2::MakeCvar("ps2_mip_bias",   "0",        CVAR_ARC
 
 static gs::MipFilter s_mipFilterMode = gs::MipFilter::Bilinear;
 
+// Keep an opaque inline BSP model behind world geometry at coincident depths.
+static cvar_t s_brushDepthBias = ps2::MakeCvar("ps2_brush_depth_bias", "1", CVAR_NONE);
+
 // How the walls take the dynamic lights while gl_flashblend is 0, by name: "lightmaps" rebuilds the
 // luxels they reach, as QuakeSpasm does, and "vertex" leaves the lightmaps alone and has VU1 add
 // the four lights nearest the camera at each vertex of the lightmap pass, as the Quake II port's
@@ -758,6 +761,10 @@ void DrawTextureChains(rs::TriangleStream & stream, qmodel_t & model, const enti
 
     // A translucent entity draws its textures alone, as QuakeSpasm's can't multipass one either.
     const bool lightmaps = s_drawLightmaps && !translucent;
+    const rs::DrawFlags brushDepth =
+        (s_brushDepthBias.value != 0.0f && ent != nullptr && !translucent &&
+         model.name[0] == '*' && model.firstmodelsurface != 0)
+        ? rs::DrawFlags::BrushDepthBias : rs::DrawFlags::None;
 
     // Each atlas's visible surfaces, for the lightmap pass, gathered as the diffuse one goes.
     msurface_t * atlasChains[lm::kMaxAtlases] = {};
@@ -773,11 +780,11 @@ void DrawTextureChains(rs::TriangleStream & stream, qmodel_t & model, const enti
         if (s_lightmapMode)
         {
             // r_lightmap: the walls flat white, so the lightmap pass over them shows the light alone.
-            stream.SetDrawFlags(rs::DrawFlags::Untextured);
+            stream.SetDrawFlags(rs::DrawFlags::Untextured | brushDepth);
         }
         else
         {
-            stream.SetDrawFlags(translucent ? rs::DrawFlags::Blended : rs::DrawFlags::None);
+            stream.SetDrawFlags((translucent ? rs::DrawFlags::Blended : rs::DrawFlags::None) | brushDepth);
         }
 
         for (int i = 0; i < model.numtextures; ++i)
@@ -831,7 +838,7 @@ void DrawTextureChains(rs::TriangleStream & stream, qmodel_t & model, const enti
         // the luxels modulate (ModulateAdd).
         const bool lit = (s_numFrameLights != 0);
         stream.SetTransform(mvp);
-        stream.SetDrawFlags(lit ? (rs::DrawFlags::Modulate | rs::DrawFlags::DynamicLights) : rs::DrawFlags::Modulate);
+        stream.SetDrawFlags((lit ? (rs::DrawFlags::Modulate | rs::DrawFlags::DynamicLights) : rs::DrawFlags::Modulate) | brushDepth);
 
         const int numAtlases = lm::NumAtlases();
         for (int a = 0; a < numAtlases; ++a)
@@ -857,7 +864,7 @@ void DrawTextureChains(rs::TriangleStream & stream, qmodel_t & model, const enti
     if (gl_fullbrights.value != 0.0f && !s_lightmapMode)
     {
         stream.SetTransform(mvp);
-        stream.SetDrawFlags(rs::DrawFlags::Additive);
+        stream.SetDrawFlags(rs::DrawFlags::Additive | brushDepth);
 
         const u32 rgba = vu1::PackColorRGBA(128, 128, 128, AlphaByte(entAlpha));
 
@@ -970,42 +977,47 @@ void DrawBrushModel(rs::TriangleStream & stream, entity_t & e)
 
     qmodel_t & model = *e.model;
 
-    // The camera in the model's space, for the per-surface side test.
-    vec3_t modelorg;
-    VectorSubtract(r_refdef.vieworg, e.origin, modelorg);
-    if (e.angles[0] != 0.0f || e.angles[1] != 0.0f || e.angles[2] != 0.0f)
-    {
-        vec3_t temp, forward, right, up;
-        VectorCopy(modelorg, temp);
-        AngleVectors(e.angles, forward, right, up);
-        modelorg[0] =  DotProduct(temp, forward);
-        modelorg[1] = -DotProduct(temp, right);
-        modelorg[2] =  DotProduct(temp, up);
-    }
-
-    // Dynamic lights on the model's own surfaces, unless it is an instanced model (the ammo boxes,
-    // whose surfaces every copy shares). The vertex mode lights those too, sharing nothing.
-    if (model.firstmodelsurface != 0 && LightmapDlights())
-    {
-        // The lights' die times are float, so they're tested against the clock as a float: against
-        // the double cl.time, every test was a soft-float call, 64 per brush model drawn.
-        const float now = static_cast<float>(cl.time);
-        for (int k = 0; k < MAX_DLIGHTS; ++k)
-        {
-            if (cl_dlights[k].die < now || cl_dlights[k].radius == 0.0f)
-            {
-                continue;
-            }
-            R_MarkLights(&cl_dlights[k], k, model.nodes + model.hulls[0].firstclipnode);
-        }
-    }
-
-    // gl_rmain.c's R_RotateForEntity with the pitch flipped going in: R_DrawBrushModel's "stupid
-    // quake bug", which brush models carry and alias models do not.
+    // Use the same transform for visibility, dynamic light marking and lightmap luxels.
+    // Its rows are the scaled model axes, so the inverse is the dot product divided
+    // by the scale squared. This also handles rotated and scaled brush entities.
     const vec3_t angles = { -e.angles[PITCH], e.angles[YAW], e.angles[ROLL] };
     const math::Mat4 toWorld = EntityMatrix(e.origin, angles, e.scale);
     const math::Mat4 mvp = toWorld * s_viewProj;
+    const float invScale = 1.0f / ENTSCALE_DECODE(e.scale);
+    const float invScaleSqr = invScale * invScale;
+    const auto toModel = [&](const vec3_t world, vec3_t local) {
+        vec3_t delta;
+        VectorSubtract(world, e.origin, delta);
+        for (int i = 0; i < 3; ++i)
+        {
+            local[i] = DotProduct(delta, toWorld.m[i]) * invScaleSqr;
+        }
+    };
+    vec3_t modelorg;
+    toModel(r_refdef.vieworg, modelorg);
 
+    // Mark and accumulate light in model space. Keep the world-space client lights
+    // intact for the rest of the frame. Inline models share their parent BSP tree.
+    dlight_t localLights[MAX_DLIGHTS];
+    const dlight_t * lights = cl_dlights;
+    if (model.firstmodelsurface != 0 && LightmapDlights())
+    {
+        const float now = static_cast<float>(cl.time);
+        for (int k = 0; k < MAX_DLIGHTS; ++k)
+        {
+            localLights[k] = cl_dlights[k];
+            dlight_t & light = localLights[k];
+            if (light.die < now || light.radius == 0.0f)
+            {
+                continue;
+            }
+            toModel(cl_dlights[k].origin, light.origin);
+            light.radius *= invScale;
+            light.minlight *= invScale;
+            R_MarkLights(&light, k, model.nodes + model.hulls[0].firstclipnode);
+        }
+        lights = localLights;
+    }
     ClearTextureChains(model, chain_model);
 
     msurface_t * surf = &model.surfaces[model.firstmodelsurface];
@@ -1019,7 +1031,7 @@ void DrawBrushModel(rs::TriangleStream & stream, entity_t & e)
             ChainSurface(*surf, chain_model);
             if ((surf->flags & SURF_DRAWTILED) == 0)
             {
-                lm::UpdateSurface(*surf);
+                lm::UpdateSurface(*surf, lights);
             }
         }
     }
@@ -1297,6 +1309,7 @@ void Init()
     Cvar_RegisterVariable(&s_mipFilter);
     Cvar_RegisterVariable(&s_mipBias);
     Cvar_SetCallback(&s_mipFilter, MipFilterChanged);
+    Cvar_RegisterVariable(&s_brushDepthBias);
     Cvar_RegisterVariable(&s_dynamicLights);
     Cvar_RegisterVariable(&s_dlightScale);
     Cvar_SetCallback(&s_dynamicLights, DynamicLightsChanged);

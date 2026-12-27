@@ -461,10 +461,12 @@ those directly on the PS2's hardware, with no GL underneath.
   above all; `ps2_vsync_spin 1` brings the old status-register spin back.
 - **Textures** stay 8-bit in VRAM, as in the game's data, and read Quake's palette through a CLUT.
 - **The world** ([view.cpp](src/ps2/renderer/view.cpp)) keeps QuakeSpasm's visibility code and draws
-  in its passes: textures, then the lightmaps, then the fullbright texels. Water, slime and lava
+  in its passes: textures, then the lightmaps, then the fullbright texels. Opaque inline BSP models
+  share a small depth bias across these passes so a coplanar world surface retains its lighting.
+  Water, slime and lava
   warp on VU1, and the sky ([sky.cpp](src/ps2/renderer/sky.cpp)) scrolls its two layers.
   Dynamic lights (muzzle flashes, rockets, explosions) rebuild the lightmaps they reach, as in
-  QuakeSpasm, or with `ps2_dynamic_lights vertex` VU1 adds the four nearest the camera at each
+  QuakeSpasm (moving brush models use their own coordinate space), or with `ps2_dynamic_lights vertex` VU1 adds the four nearest the camera at each
   vertex of the lightmap pass, which costs the EE nothing but washes the walls a flat grey rather
   than brightening their texture. `gl_flashblend` draws QuakeSpasm's glows in their place.
 - **Models** ([alias.cpp](src/ps2/renderer/alias.cpp)) are interpolated between poses on VU1 and lit

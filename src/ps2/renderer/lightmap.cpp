@@ -103,7 +103,7 @@ void NewAtlas()
 // Adds the dynamic lights R_MarkLights flagged on the surface to its summed luxels, each falling
 // off linearly over an octagonal distance - max + min/2, no square root. QuakeSpasm's, with the
 // light's colour averaged into the one channel; Quake's own lights are white.
-void AddDynamicLights(const msurface_t & surf)
+void AddDynamicLights(const msurface_t & surf, const dlight_t * lights)
 {
     const int smax = LuxelsWide(surf);
     const int tmax = LuxelsHigh(surf);
@@ -116,7 +116,11 @@ void AddDynamicLights(const msurface_t & surf)
             continue; // Not lit by this one.
         }
 
-        const dlight_t & dl = cl_dlights[lnum];
+        const dlight_t & dl = lights[lnum];
+        if (dl.radius == 0.0f || dl.die < static_cast<float>(cl.time))
+        {
+            continue;
+        }
 
         // How much of the light's radius survives the trip to the surface's plane.
         const float planeDist = DotProduct(dl.origin, surf.plane->normal) - surf.plane->dist;
@@ -163,7 +167,7 @@ void AddDynamicLights(const msurface_t & surf)
 
 // Sums the surface's luxels and stores them into its atlas block, recording the style brightness
 // they were built at - what UpdateSurface compares against to tell when they are stale.
-void BuildLightmap(msurface_t & surf)
+void BuildLightmap(msurface_t & surf, const dlight_t * lights = cl_dlights)
 {
     const int smax = LuxelsWide(surf);
     const int tmax = LuxelsHigh(surf);
@@ -199,7 +203,7 @@ void BuildLightmap(msurface_t & surf)
 
         if (surf.dlightframe == r_framecount)
         {
-            AddDynamicLights(surf);
+            AddDynamicLights(surf, lights);
         }
     }
     else
@@ -287,7 +291,7 @@ void EndBuilding()
                 s_numAtlases, kAtlasWidth, kAtlasHeight, (s_numAtlases * kAtlasLuxels) / 1024);
 }
 
-void UpdateSurface(msurface_t & surf)
+void UpdateSurface(msurface_t & surf, const dlight_t * lights)
 {
     PS2_Assert((surf.flags & SURF_DRAWTILED) == 0);
 
@@ -299,7 +303,7 @@ void UpdateSurface(msurface_t & surf)
 
     if (stale && r_dynamic.value != 0.0f)
     {
-        BuildLightmap(surf);
+        BuildLightmap(surf, lights);
         s_atlases[surf.lightmaptexturenum]->MarkPixelsDirty();
     }
 }
