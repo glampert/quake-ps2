@@ -58,7 +58,7 @@ cvar_t	v_ipitch_level = {"v_ipitch_level", "0.3", CVAR_NONE};
 
 cvar_t	v_idlescale = {"v_idlescale", "0", CVAR_NONE};
 
-cvar_t	crosshair = {"crosshair", "0", CVAR_ARCHIVE};
+cvar_t	crosshair = {"crosshair", "1", CVAR_ARCHIVE};
 
 cvar_t	gl_cshiftpercent = {"gl_cshiftpercent", "100", CVAR_NONE};
 cvar_t	gl_cshiftpercent_contents = {"gl_cshiftpercent_contents", "100", CVAR_NONE}; // QuakeSpasm
@@ -266,6 +266,41 @@ float		v_blend[4];		// rgba 0.0 - 1.0
 V_ParseDamage
 ===============
 */
+// [PS2_QUAKE]: the original damage flash, shared by both local players.
+static void V_DamageFlash(cshift_t *shift, int armor, int blood, float count)
+{
+	shift->percent += 3*count;
+	if (shift->percent < 0)
+		shift->percent = 0;
+	if (shift->percent > 150)
+		shift->percent = 150;
+
+	if (armor > blood)
+	{
+		shift->destcolor[0] = 200;
+		shift->destcolor[1] = 100;
+		shift->destcolor[2] = 100;
+	}
+	else if (armor)
+	{
+		shift->destcolor[0] = 220;
+		shift->destcolor[1] = 50;
+		shift->destcolor[2] = 50;
+	}
+	else
+	{
+		shift->destcolor[0] = 255;
+		shift->destcolor[1] = 0;
+		shift->destcolor[2] = 0;
+	}
+
+}
+
+void V_LocalCoopDamage(int armor, int blood)
+{
+	V_DamageFlash(&cl.localCoopCshifts[CSHIFT_DAMAGE], armor, blood, q_max(10.0f, (blood + armor) * 0.5f));
+}
+
 void V_ParseDamage (void)
 {
 	int		armor, blood;
@@ -289,30 +324,7 @@ void V_ParseDamage (void)
 
 	cl.faceanimtime = cl.time + 0.2;		// but sbar face into pain frame
 
-	cl.cshifts[CSHIFT_DAMAGE].percent += 3*count;
-	if (cl.cshifts[CSHIFT_DAMAGE].percent < 0)
-		cl.cshifts[CSHIFT_DAMAGE].percent = 0;
-	if (cl.cshifts[CSHIFT_DAMAGE].percent > 150)
-		cl.cshifts[CSHIFT_DAMAGE].percent = 150;
-
-	if (armor > blood)
-	{
-		cl.cshifts[CSHIFT_DAMAGE].destcolor[0] = 200;
-		cl.cshifts[CSHIFT_DAMAGE].destcolor[1] = 100;
-		cl.cshifts[CSHIFT_DAMAGE].destcolor[2] = 100;
-	}
-	else if (armor)
-	{
-		cl.cshifts[CSHIFT_DAMAGE].destcolor[0] = 220;
-		cl.cshifts[CSHIFT_DAMAGE].destcolor[1] = 50;
-		cl.cshifts[CSHIFT_DAMAGE].destcolor[2] = 50;
-	}
-	else
-	{
-		cl.cshifts[CSHIFT_DAMAGE].destcolor[0] = 255;
-		cl.cshifts[CSHIFT_DAMAGE].destcolor[1] = 0;
-		cl.cshifts[CSHIFT_DAMAGE].destcolor[2] = 0;
-	}
+	V_DamageFlash(&cl.cshifts[CSHIFT_DAMAGE], armor, blood, count);
 
 //
 // calculate view angle kicks
@@ -355,14 +367,24 @@ V_BonusFlash_f
 When you run over an item, the server sends this command
 ==================
 */
+static void V_BonusFlash(cshift_t *shift)
+{
+	shift->destcolor[0] = 215;
+	shift->destcolor[1] = 186;
+	shift->destcolor[2] = 69;
+	shift->percent = 50;
+}
+
+void V_LocalCoopBonus(void)
+{
+	V_BonusFlash(&cl.localCoopCshifts[CSHIFT_BONUS]);
+}
+
 void V_BonusFlash_f (void)
 {
 	PS2_RumblePickup (); // [PS2_QUAKE]: the pad's rumble
 
-	cl.cshifts[CSHIFT_BONUS].destcolor[0] = 215;
-	cl.cshifts[CSHIFT_BONUS].destcolor[1] = 186;
-	cl.cshifts[CSHIFT_BONUS].destcolor[2] = 69;
-	cl.cshifts[CSHIFT_BONUS].percent = 50;
+	V_BonusFlash(&cl.cshifts[CSHIFT_BONUS]);
 }
 
 /*
@@ -490,6 +512,21 @@ void V_CalcBlend (void)
 V_UpdateBlend -- johnfitz -- V_UpdatePalette cleaned up and renamed
 =============
 */
+// [PS2_QUAKE]: advance each player's transient colour shifts once per screen update.
+static void V_FadeCshifts(cshift_t shifts[NUM_CSHIFTS])
+{
+// drop the damage value
+	shifts[CSHIFT_DAMAGE].percent -= host_frametime*150;
+	if (shifts[CSHIFT_DAMAGE].percent <= 0)
+		shifts[CSHIFT_DAMAGE].percent = 0;
+
+// drop the bonus value
+	shifts[CSHIFT_BONUS].percent -= host_frametime*100;
+	if (shifts[CSHIFT_BONUS].percent <= 0)
+		shifts[CSHIFT_BONUS].percent = 0;
+
+}
+
 void V_UpdateBlend (void)
 {
 	int		i, j;
@@ -514,15 +551,8 @@ void V_UpdateBlend (void)
 			}
 	}
 
-// drop the damage value
-	cl.cshifts[CSHIFT_DAMAGE].percent -= host_frametime*150;
-	if (cl.cshifts[CSHIFT_DAMAGE].percent <= 0)
-		cl.cshifts[CSHIFT_DAMAGE].percent = 0;
-
-// drop the bonus value
-	cl.cshifts[CSHIFT_BONUS].percent -= host_frametime*100;
-	if (cl.cshifts[CSHIFT_BONUS].percent <= 0)
-		cl.cshifts[CSHIFT_BONUS].percent = 0;
+	V_FadeCshifts(cl.cshifts);
+	if (SV_LocalCoopActive()) V_FadeCshifts(cl.localCoopCshifts);
 
 	if (blend_changed)
 		V_CalcBlend ();

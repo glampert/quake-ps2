@@ -1095,7 +1095,17 @@ void DrawViewModel()
     {
         return;
     }
+    // Keep the weapon visible in a short split-screen viewport without changing the world FOV.
+    const math::Mat4 worldProjection = s_viewProj;
+    if (r_refdef.vrect.height < gs::Height() / 2 && SV_LocalCoopActive())
+    {
+        constexpr float weaponFovY = 65.0f;
+        const float aspect = static_cast<float>(r_refdef.vrect.width) / static_cast<float>(r_refdef.vrect.height);
+        const float weaponFovX = 2.0f * std::atan(aspect * std::tan(math::DegToRad(weaponFovY) * 0.5f)) * 180.0f / math::kPI;
+        SetupTransforms(weaponFovX, weaponFovY);
+    }
     alias::DrawAliasModel(e, /*viewModel=*/true);
+    s_viewProj = worldProjection;
 }
 
 // ------------------------------------------------------------------------------------------------

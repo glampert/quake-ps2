@@ -13,7 +13,7 @@ QuakeSpasm's. id's original release notes for the Quake source code are in
 
 Like the [Quake II port][link_q2_ps2] it builds on, it relies solely on the free
 [PS2DEV SDK][link_ps2_dev], with no official Sony SDK and no proprietary libraries. The goal is a fully
-functional and playable single-player Quake on the PS2, built entirely with freely available tools.
+functional and playable Quake on the PS2, built entirely with freely available tools.
 
 QuakeSpasm's C code under [src/quake/](src/quake/) is kept as close to untouched as possible; every change
 is tagged `// [PS2_QUAKE]: <why>`. Everything specific to the console lives in [src/ps2/](src/ps2/) and is
@@ -38,9 +38,12 @@ the shareware episode or all four episodes of the registered game, with everythi
   water and scrolling skies, monsters, items and the view weapon, sprites, particles, and the
   in-game console, menus and status bar.
 - **NTSC and PAL**, at 60 or 50 Hz.
+- **Local split-screen co-op** for two players on one console, selected from the main menu.
+  Both players share the campaign and world, but have independent views, HUDs and controls.
+  Co-op has been exercised in PCSX2; performance and prolonged play on hardware still need testing.
 
 What is left is refinement, mostly performance: a few of the heaviest views still drop below
-60 fps. Not supported: network play (single player only), GS fog (no id map uses it), and
+60 fps. Not supported: network play, GS fog (no id map uses it), and
 skyboxes or other external textures.
 
 ---
@@ -521,6 +524,10 @@ analog mode) and an optional USB keyboard ([keyboard.cpp](src/ps2/input/keyboard
 first port in connector order that has one is taken, so with two pads attached connector 1's plays.
 The chosen pad keeps it until it is unplugged, and then both ports are watched again.
 
+In **Split-Screen** mode, connect a second DualShock 2 to port 2 and select New Game.
+The players share the screen horizontally; the second pad controls the second player independently.
+The original single-player input behavior is retained outside co-op.
+
 **The pad** works as QuakeSpasm's game controller: each button is a key the menus understand (Cross
 is Enter, Circle is Back) and binds like any other (`bind RTRIGGER +attack`). The defaults:
 
@@ -661,6 +668,11 @@ Quake II port keeps them in `baseq2/save/`. Every device holds the same files: e
 20 slots is one compressed file (an e1m1 save takes 11 KB), and a save is written in full before
 the one it replaces is deleted, so an interrupted save never loses the previous one. Loading reads
 the selected device only. A disc build saves to the card only, and has no Save Device row.
+
+Local two-player split-screen uses the same save slots. Co-op saves are marked `2P:` and
+restore both players and the world, automatically switching the game to split-screen.
+Single-player saves retain the original format and load in single-player mode. Both co-op
+players must be alive and in the game to save.
 
 Whenever the game reads or writes saved data (a save, a load, the save menus listing their slots,
 the settings), it shows the notice PS2 games show ([save_notice.h](src/ps2/save/save_notice.h)):

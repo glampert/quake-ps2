@@ -493,7 +493,7 @@ static void Host_Status_f (void)
 	{
 		if (!client->active)
 			continue;
-		seconds = (int)(net_time - NET_QSocketGetTime(client->netconnection));
+		seconds = (int)(client->netconnection ? net_time - NET_QSocketGetTime(client->netconnection) : 0);
 		minutes = seconds / 60;
 		if (minutes)
 		{
@@ -505,7 +505,7 @@ static void Host_Status_f (void)
 		else
 			hours = 0;
 		print_fn ("#%-2u %-16.16s  %3i  %2i:%02i:%02i\n", j+1, client->name, (int)client->edict->v.frags, hours, minutes, seconds);
-		print_fn ("   %s\n", NET_QSocketGetAddressString(client->netconnection));
+		print_fn ("   %s\n", client->netconnection ? NET_QSocketGetAddressString(client->netconnection) : "LOCAL2");
 	}
 }
 
@@ -1027,6 +1027,7 @@ LOAD / SAVE GAME
 */
 
 #define	SAVEGAME_VERSION	5
+#define	SAVEGAME_COOP_VERSION	6 // [PS2_QUAKE]: two local clients and both sets of spawn parameters
 
 /*
 ===============
@@ -1047,7 +1048,13 @@ static void Host_SavegameComment (char text[SAVEGAME_COMMENT_LENGTH + 1])
 
 	i = (int) strlen(cl.levelname);
 	if (i > 22) i = 22;
-	memcpy (text, cl.levelname, (size_t)i);
+	if (SV_LocalCoopActive())
+	{
+		memcpy(text, "2P: ", 4);
+		memcpy(text + 4, cl.levelname, (size_t)q_min(i, 17));
+	}
+	else
+		memcpy (text, cl.levelname, (size_t)i);
 
 // Remove CR/LFs from level name to avoid broken saves, e.g. with autumn_sp map:
 // https://celephais.net/board/view_thread.php?id=60452&start=3666
@@ -1076,7 +1083,8 @@ static void Host_Savegame_f (void)
 {
 	char	name[MAX_OSPATH];
 	FILE	*f;
-	int	i;
+	int	i, j;
+	qboolean localCoop = SV_LocalCoopActive();
 	char	comment[SAVEGAME_COMMENT_LENGTH+1];
 
 	if (cmd_source != src_command)
@@ -1100,7 +1108,7 @@ static void Host_Savegame_f (void)
 		return;
 	}
 
-	if (svs.maxclients != 1)
+	if (svs.maxclients != 1 && !localCoop)
 	{
 		Con_Printf ("Can't save multiplayer games.\n");
 		return;
@@ -1120,6 +1128,11 @@ static void Host_Savegame_f (void)
 
 	for (i=0 ; i<svs.maxclients ; i++)
 	{
+		if (localCoop && !svs.clients[i].spawned)
+		{
+			Con_Printf("Both players must be in the game to save.\n");
+			return;
+		}
 		if (svs.clients[i].active && (svs.clients[i].edict->v.health <= 0) )
 		{
 			Con_Printf ("Can't savegame with a dead player\n");
@@ -1139,11 +1152,12 @@ static void Host_Savegame_f (void)
 		return;
 	}
 
-	fprintf (f, "%i\n", SAVEGAME_VERSION);
+	fprintf (f, "%i\n", localCoop ? SAVEGAME_COOP_VERSION : SAVEGAME_VERSION);
 	Host_SavegameComment (comment);
 	fprintf (f, "%s\n", comment);
-	for (i = 0; i < NUM_SPAWN_PARMS; i++)
-		fprintf (f, "%f\n", svs.clients->spawn_parms[i]);
+	for (j = 0; j < (localCoop ? 2 : 1); j++)
+		for (i = 0; i < NUM_SPAWN_PARMS; i++)
+			fprintf (f, "%f\n", svs.clients[j].spawn_parms[i]);
 	fprintf (f, "%d\n", current_skill);
 	fprintf (f, "%s\n", sv.name);
 	fprintf (f, "%f\n",sv.time);
@@ -1189,8 +1203,8 @@ static void Host_Loadgame_f (void)
 	int	i;
 	edict_t	*ent;
 	int	entnum;
-	int	version;
-	float	spawn_parms[NUM_SPAWN_PARMS];
+	int	version, j, players;
+	float	spawn_parms[2][NUM_SPAWN_PARMS];
 
 	if (cmd_source != src_command)
 		return;
@@ -1237,16 +1251,18 @@ static void Host_Loadgame_f (void)
 
 	data = start;
 	data = COM_ParseIntNewline (data, &version);
-	if (version != SAVEGAME_VERSION)
+	if (version != SAVEGAME_VERSION && version != SAVEGAME_COOP_VERSION)
 	{
 		free (start);
 		start = NULL;
 		Host_Error ("Savegame is version %i, not %i", version, SAVEGAME_VERSION);
 		return;
 	}
+	players = version == SAVEGAME_COOP_VERSION ? 2 : 1;
 	data = COM_ParseStringNewline (data);
-	for (i = 0; i < NUM_SPAWN_PARMS; i++)
-		data = COM_ParseFloatNewline (data, &spawn_parms[i]);
+	for (j = 0; j < players; j++)
+		for (i = 0; i < NUM_SPAWN_PARMS; i++)
+			data = COM_ParseFloatNewline (data, &spawn_parms[j][i]);
 // this silliness is so we can load 1.06 save files, which have float skill values
 	data = COM_ParseFloatNewline(data, &tfloat);
 	current_skill = (int)(tfloat + 0.1);
@@ -1257,6 +1273,10 @@ static void Host_Loadgame_f (void)
 	data = COM_ParseFloatNewline (data, &time);
 
 	CL_Disconnect_f ();
+	// [PS2_QUAKE]: reserve the original number of player edicts before restoring the world.
+	svs.maxclients = players;
+	Cvar_SetValue("coop", players == 2);
+	Cvar_SetValue("deathmatch", 0);
 
 	SV_SpawnServer (mapname);
 
@@ -1325,8 +1345,9 @@ static void Host_Loadgame_f (void)
 	free (start);
 	start = NULL;
 
-	for (i = 0; i < NUM_SPAWN_PARMS; i++)
-		svs.clients->spawn_parms[i] = spawn_parms[i];
+	for (j = 0; j < players; j++)
+		memcpy(svs.clients[j].spawn_parms, spawn_parms[j], sizeof(spawn_parms[j]));
+	svs.serverflags = pr_global_struct->serverflags;
 
 	if (cls.state != ca_dedicated)
 	{
@@ -1681,29 +1702,16 @@ static void Host_PreSpawn_f (void)
 Host_Spawn_f
 ==================
 */
-static void Host_Spawn_f (void)
+// [PS2_QUAKE]: the common QuakeC spawn path, also used by the local second player.
+void SV_SpawnLocalPlayer (void)
 {
-	int		i;
-	client_t	*client;
-	edict_t	*ent;
-
-	if (cmd_source == src_command)
-	{
-		Con_Printf ("spawn is not valid from the console\n");
-		return;
-	}
-
-	if (host_client->spawned)
-	{
-		Con_Printf ("Spawn not valid -- already spawned\n");
-		return;
-	}
-
+	int i;
+	edict_t *ent;
 // run the entrance script
 	if (sv.loadgame)
 	{	// loaded games are fully inited already
 		// if this is the last client to be connected, unpause
-		sv.paused = false;
+		if (!SV_LocalCoopActive()) sv.paused = false;
 	}
 	else
 	{
@@ -1723,11 +1731,34 @@ static void Host_Spawn_f (void)
 		pr_global_struct->self = EDICT_TO_PROG(sv_player);
 		PR_ExecuteProgram (pr_global_struct->ClientConnect);
 
-		if ((Sys_DoubleTime() - NET_QSocketGetTime(host_client->netconnection)) <= sv.time)
+		if (!host_client->netconnection || (Sys_DoubleTime() - NET_QSocketGetTime(host_client->netconnection)) <= sv.time)
 			Sys_Printf ("%s entered the game\n", host_client->name);
 
 		PR_ExecuteProgram (pr_global_struct->PutClientInServer);
 	}
+
+}
+
+static void Host_Spawn_f (void)
+{
+	int		i;
+	client_t	*client;
+	edict_t	*ent;
+
+	if (cmd_source == src_command)
+	{
+		Con_Printf ("spawn is not valid from the console\n");
+		return;
+	}
+
+	if (host_client->spawned)
+	{
+		Con_Printf ("Spawn not valid -- already spawned\n");
+		return;
+	}
+
+// [PS2_QUAKE]: share the QuakeC spawn path with the second local player.
+	SV_SpawnLocalPlayer ();
 
 // send all current names, colors, and frag counts
 	SZ_Clear (&host_client->message);
@@ -2361,6 +2392,14 @@ void Host_Resetdemos (void)
 Host_InitCommands
 ==================
 */
+// [PS2_QUAKE]: start a local two-player cooperative game.
+static void Host_SplitCoop_f (void)
+{
+	if (cmd_source != src_command)
+		return;
+	Cbuf_InsertText (Cmd_Argc() == 2 ? va("disconnect\nmaxplayers 2\ndeathmatch 0\ncoop 1\nmap %s\n", Cmd_Argv(1)) :
+		"disconnect\nmaxplayers 2\ndeathmatch 0\ncoop 1\nmap start\n");
+}
 void Host_InitCommands (void)
 {
 	Cmd_AddCommand ("maps", Host_Maps_f); //johnfitz
@@ -2376,6 +2415,7 @@ void Host_InitCommands (void)
 	Cmd_AddCommand ("notarget", Host_Notarget_f);
 	Cmd_AddCommand ("fly", Host_Fly_f);
 	Cmd_AddCommand ("map", Host_Map_f);
+	Cmd_AddCommand ("splitcoop", Host_SplitCoop_f); // [PS2_QUAKE]
 	Cmd_AddCommand ("restart", Host_Restart_f);
 	Cmd_AddCommand ("changelevel", Host_Changelevel_f);
 	Cmd_AddCommand ("connect", Host_Connect_f);

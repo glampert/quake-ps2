@@ -17,7 +17,7 @@ namespace ps2::input {
 class GamePad;
 
 // Registers the rumble cvars and binds the pad the effects play on. Call from IN_Init.
-void InitRumble(GamePad & pad);
+void InitRumble(GamePad & pad, GamePad & secondPad);
 
 // Picks up the frame's shots and powerups, then runs the pad's motors from the effects
 // currently playing - or stops them while rumble isn't wanted: in_rumble off, no level

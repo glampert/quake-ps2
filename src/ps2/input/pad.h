@@ -22,7 +22,8 @@ public:
     // Brings up the IOP pad driver and opens both controller ports (slot 0 of each: no
     // multitap). Returns false if neither port could be opened, after which the accessors
     // report a neutral, disconnected pad forever.
-    bool Init();
+    bool Init(int preferredPort = -1);
+    void SetPreferredPort(int port);
     void Shutdown();
 
     // Advances the connection state machine and, once connected, polls the pad.
@@ -73,6 +74,7 @@ private:
     static bool Connected(int state);
 
     Status m_status = Status::Unavailable;
+    int m_preferredPort = -1;
     int m_port = 0; // The port the pad in use is on; meaningful past Disconnected.
     bool m_portOpen[kPortCount] = {};
     padButtonStatus m_data{};    // last good padRead() result

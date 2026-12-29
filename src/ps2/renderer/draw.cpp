@@ -316,6 +316,12 @@ qpic_t * CachePic(const char * path)
         return &cached.pic.pic;
     }
 
+    if (std::strcmp(path, "gfx/menusplit.lmp") == 0)
+    {
+        MakeBuiltin(cached.pic, path, menusplit_data, menusplit_width, menusplit_height);
+        return &cached.pic.pic;
+    }
+
     qpic_t * const lump = static_cast<qpic_t *>(static_cast<void *>(COM_LoadTempFile(path, nullptr)));
     if (lump == nullptr) [[unlikely]]
     {
@@ -813,6 +819,26 @@ void GL_Set2D()
 // engine_hooks.h
 // ------------------------------------------------------------------------------------------------
 
+void PS2_SetLocalCoopTextCanvas(const int top, const int height)
+{
+    const float scale = std::min({1.5f, static_cast<float>(glwidth) / 320.0f,
+                                  static_cast<float>(height) / 128.0f});
+    const int width = ViewportInt(320.0f * scale);
+    const int textHeight = ViewportInt(128.0f * scale);
+    SetCanvasTransform(0.0f, 320.0f, 128.0f, 0.0f, glx + (glwidth - width) / 2,
+                       glheight - top - textHeight, width, textHeight);
+    s_currentCanvas = CANVAS_INVALID;
+}
+
+void PS2_SetLocalCoopHudCanvas(const int bottom)
+{
+    // Sbar_DrawPic adds 24 to its y coordinate, as in the full-screen Sbar canvas.
+    const int width = std::min(glwidth, 320);
+    SetCanvasTransform(0.0f, 320.0f, 48.0f, 24.0f, glx + (glwidth - width) / 2,
+                       glheight - bottom, width, 24);
+    s_currentCanvas = CANVAS_INVALID;
+}
+
 void PS2_DrawPicAlpha(int x, int y, const qpic_t * pic, float alpha)
 {
     PS2_PROFILE_SCOPED_EVENT(ps2::prof_evt::Ui);
@@ -862,6 +888,10 @@ void PS2_ResetScissor2D()
 }
 
 // Over the 3D view, whatever canvas is current: GL drew it into the view's viewport.
+void PS2_SetScissor3D(int x, int y, int width, int height)
+{
+    ps2::rs::SetScissor3D(x, y, width, height);
+}
 void PS2_DrawPolyBlend(const float rgba[4])
 {
     PS2_PROFILE_SCOPED_EVENT(ps2::prof_evt::Ui);

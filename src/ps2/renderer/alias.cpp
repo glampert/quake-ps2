@@ -604,7 +604,7 @@ void DrawAliasModel(entity_t & e, const bool viewModel)
 
     {
         PS2_PROFILE_SCOPED_EVENT(prof_evt::EntCull);
-        if (view::CullModelForEntity(e))
+        if (!viewModel && view::CullModelForEntity(e))
         {
             return;
         }

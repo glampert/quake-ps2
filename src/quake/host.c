@@ -407,6 +407,12 @@ void Host_ClientCommands (const char *fmt, ...)
 	q_vsnprintf (string, sizeof(string), fmt, argptr);
 	va_end (argptr);
 
+	// [PS2_QUAKE]: QuakeC sends "bf\n" to the recipient of an item pickup.
+	if (SV_LocalCoopActive() && host_client == &svs.clients[1] && !strcmp(string, "bf\n"))
+	{
+		PS2_RumbleSecondPickup();
+		V_LocalCoopBonus();
+	}
 	MSG_WriteByte (&host_client->message, svc_stufftext);
 	MSG_WriteString (&host_client->message, string);
 }
@@ -505,7 +511,7 @@ void Host_ShutdownServer(qboolean crash)
 		count = 0;
 		for (i=0, host_client = svs.clients ; i<svs.maxclients ; i++, host_client++)
 		{
-			if (host_client->active && host_client->message.cursize)
+			if (host_client->active && host_client->netconnection && host_client->message.cursize)
 			{
 				if (NET_CanSendMessage (host_client->netconnection))
 				{
@@ -655,7 +661,7 @@ void Host_ServerFrame (void)
 
 // move things around and think
 // always pause in single player if in console or menus
-	if (!sv.paused && (svs.maxclients > 1 || key_dest == key_game) )
+	if (!sv.paused && (SV_LocalCoopActive() ? key_dest == key_game : (svs.maxclients > 1 || key_dest == key_game)))
 		SV_Physics ();
 
 //johnfitz -- devstats

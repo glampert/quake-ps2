@@ -224,6 +224,7 @@ void DrawTexturedRect(const tex::Texture & texture, int x, int y, int width, int
 // end of the 2D section, which puts the full screen back on its own.
 void SetScissor2D(int x, int y, int width, int height);
 void ResetScissor2D();
+void SetScissor3D(int x, int y, int width, int height);
 
 // ------------------------------------------------------------------------------------------------
 // Particles

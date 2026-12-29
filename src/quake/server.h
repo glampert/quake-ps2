@@ -154,6 +154,7 @@ typedef struct client_s
 #define	DEAD_NO					0
 #define	DEAD_DYING				1
 #define	DEAD_DEAD				2
+#define	DEAD_RESPAWNABLE		3 // [PS2_QUAKE]: QuakeC awaits a new button press
 
 #define	DAMAGE_NO				0
 #define	DAMAGE_YES				1
@@ -241,6 +242,10 @@ void SV_MoveToGoal (void);
 
 void SV_CheckForNewClients (void);
 void SV_RunClients (void);
+// [PS2_QUAKE]: direct local second client shares the server, without a network socket.
+qboolean SV_LocalCoopActive (void);
+void SV_SpawnLocalPlayer (void);
+void SV_ConnectClient(int clientnum);
 void SV_SaveSpawnparms (void);
 void SV_SpawnServer (const char *server);
 

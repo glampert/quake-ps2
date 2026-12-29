@@ -529,6 +529,12 @@ void ResetScissor2D()
     s_scissor2D = false;
 }
 
+void SetScissor3D(int x, int y, int width, int height)
+{
+    FlushPending2D();
+    gs::EmitScissor(OpenGifBlock(gs::kScissorQwords + kBlockTailQwords), s_drawCtx, x, y, width, height);
+    CloseGifBlock();
+}
 // ------------------------------------------------------------------------------------------------
 // Texture residency
 // ------------------------------------------------------------------------------------------------

@@ -375,6 +375,11 @@ static void PF_sprint (void)
 
 	client = &svs.clients[entnum-1];
 
+	if (entnum == 2 && SV_LocalCoopActive() && !client->netconnection)
+	{
+		SCR_LocalCoopNotify(s);
+		return;
+	}
 	MSG_WriteChar (&client->message,svc_print);
 	MSG_WriteString (&client->message, s );
 }
@@ -406,6 +411,11 @@ static void PF_centerprint (void)
 
 	client = &svs.clients[entnum-1];
 
+	if (entnum == 2 && SV_LocalCoopActive() && !client->netconnection)
+	{
+		SCR_LocalCoopCenterPrint(s);
+		return;
+	}
 	MSG_WriteChar (&client->message,svc_centerprint);
 	MSG_WriteString (&client->message, s);
 }
@@ -1715,7 +1725,11 @@ static void PF_changelevel (void)
 	svs.changelevel_issued = true;
 
 	s = G_STRING(OFS_PARM0);
-	Cbuf_AddText (va("changelevel %s\n",s));
+	// [PS2_QUAKE]: a local co-op transition must run before queued commands for the old map.
+	if (SV_LocalCoopActive())
+		Cbuf_InsertText (va("changelevel %s\n",s));
+	else
+		Cbuf_AddText (va("changelevel %s\n",s));
 }
 
 /*
