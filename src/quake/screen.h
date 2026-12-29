@@ -26,6 +26,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 // screen.h
 
 void SCR_Init (void);
+void SCR_ClearLocalCoop(void); // [PS2_QUAKE]
 void SCR_LoadPics (void);
 
 void SCR_UpdateScreen (void);
@@ -35,6 +36,8 @@ void SCR_SizeUp (void);
 void SCR_SizeDown (void);
 void SCR_BringDownConsole (void);
 void SCR_CenterPrint (const char *str);
+void SCR_LocalCoopCenterPrint(const char *text);
+void SCR_LocalCoopNotify(const char *text);
 
 void SCR_BeginLoadingPlaque (void);
 void SCR_EndLoadingPlaque (void);

@@ -35,6 +35,7 @@ void Sbar_Changed (void);
 // call whenever any of the client stats represented on the sbar changes
 
 void Sbar_Draw (void);
+void Sbar_DrawLocalCoop(int player, int bottom, int health, int armor, int ammo, int items); // [PS2_QUAKE]
 // called every frame by screen
 
 void Sbar_IntermissionOverlay (void);

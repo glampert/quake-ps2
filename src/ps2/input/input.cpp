@@ -120,6 +120,10 @@ constexpr char kDefaultConfig[] =
 // ------------------------------------------------------------------------------------------------
 
 static ps2::input::GamePad  s_gamepad;
+static ps2::input::GamePad  s_secondPad;
+static bool s_secondPadReady = false;
+static bool s_splitPads = false;
+static u16 s_secondButtons = 0;
 static ps2::input::Keyboard s_keyboard;
 
 // Mirrors in_keyboard, and whether the driver has been tried: a one-shot, since the IOP modules
@@ -513,7 +517,7 @@ void IN_Init()
     {
         Con_Printf("Gamepad input initialised.\n");
     }
-    ps2::input::InitRumble(s_gamepad);
+    ps2::input::InitRumble(s_gamepad, s_secondPad);
 
     // Quiet when no keyboard driver comes up: it is optional hardware.
     SyncKeyboardEnabled();
@@ -521,7 +525,9 @@ void IN_Init()
 
 void IN_Shutdown()
 {
+    s_secondPad.Shutdown();
     s_gamepad.Shutdown();
+    padEnd();
     s_keyboard.Shutdown();
 }
 
@@ -535,7 +541,26 @@ void IN_Commands()
 {
     PS2_PROFILE_SCOPED_EVENT(ps2::prof_evt::Input);
 
+    const bool splitCoop = SV_LocalCoopActive() != 0;
+    if (splitCoop && !s_splitPads)
+    {
+        // Both ports were opened by the original pad. Reopen them with fixed ownership.
+        s_gamepad.Shutdown();
+        s_gamepad.Init(0);
+        s_secondPadReady = s_secondPad.Init(1);
+        s_splitPads = true;
+    }
+    else if (!splitCoop && s_splitPads)
+    {
+        s_secondPad.Shutdown();
+        s_gamepad.Shutdown();
+        s_gamepad.Init();
+        s_secondPadReady = false;
+        s_splitPads = false;
+        s_secondButtons = 0;
+    }
     s_gamepad.Update();
+    if (s_secondPadReady) { s_secondPad.Update(); }
     SendPadKeys();
     ps2::input::UpdateRumble();
 }
@@ -651,6 +676,34 @@ void IN_Move(usercmd_t * cmd)
 // ------------------------------------------------------------------------------------------------
 
 // No window to gain or lose focus, and no mouse to grab or let go of.
+// Player two submits a local server usercmd, independently of player-one key bindings.
+void PS2_LocalCoopMove(usercmd_t *cmd, float *angles, float *attack, float *jump, float *impulse)
+{
+    *cmd = {};
+    *attack = *jump = 0.0f;
+    if (!s_secondPadReady || key_dest != key_game) { s_secondButtons = 0; return; }
+    const u16 buttons = s_secondPad.Buttons();
+    *attack = (buttons & PAD_R2) != 0;
+    *jump = (buttons & (PAD_CROSS | PAD_L2)) != 0;
+    if ((buttons & PAD_R1) && !(s_secondButtons & PAD_R1)) { *impulse = 10.0f; }
+    if ((buttons & PAD_L1) && !(s_secondButtons & PAD_L1)) { *impulse = 12.0f; }
+    s_secondButtons = buttons;
+    if (buttons & PAD_CIRCLE) { cmd->upmove = -200.0f; }
+    if (!s_secondPad.AnalogValid()) { return; }
+    StickAxis move = { s_secondPad.LeftStickX(), s_secondPad.LeftStickY() };
+    StickAxis look = { s_secondPad.RightStickX(), s_secondPad.RightStickY() };
+    if (s_joySwapMoveLook.value != 0.0f) { std::swap(move, look); }
+    move = ApplyEasing(ApplyDeadzone(move, s_joyDeadzoneMove.value, s_joyOuterThresholdMove.value), s_joyExponentMove.value);
+    look = ApplyEasing(ApplyDeadzone(look, s_joyDeadzoneLook.value, s_joyOuterThresholdLook.value), s_joyExponent.value);
+    const float speed = MoveSpeed();
+    cmd->sidemove = speed * move.x;
+    cmd->forwardmove = -speed * move.y;
+    const float frameTime = static_cast<float>(host_frametime);
+    angles[YAW] = anglemod(angles[YAW] - look.x * s_joySensitivityYaw.value * frameTime);
+    const float invert = (s_joyInvert.value != 0.0f) ? -1.0f : 1.0f;
+    angles[PITCH] = std::clamp(angles[PITCH] + look.y * s_joySensitivityPitch.value * invert * frameTime,
+                              cl_minpitch.value, cl_maxpitch.value);
+}
 void IN_Activate() {}
 void IN_Deactivate(qboolean free_cursor) { (void)free_cursor; }
 

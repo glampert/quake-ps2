@@ -163,6 +163,10 @@ static cvar_t s_inRumbleDebug = ps2::MakeCvar("in_rumbledebug", "0", CVAR_NONE);
 
 static ps2::input::GamePad * s_pad = nullptr;
 static RumbleMixer s_mixer;
+static ps2::input::GamePad * s_secondPad = nullptr;
+static RumbleMixer s_secondMixer;
+static bool s_secondPrimed = false;
+static int s_secondLastItems = 0;
 
 // What the last frame's checks saw. Cleared whenever rumble isn't wanted, so a level start or
 // a loaded game - which arrive with weapons flashing or powerups held - plays nothing.
@@ -188,14 +192,14 @@ bool RumbleWanted()
            !cl.intermission;
 }
 
-void Play(const RumbleEffect & effect)
+void Play(const RumbleEffect & effect, RumbleMixer & mixer = s_mixer)
 {
     if (s_inRumbleDebug.value != 0.0f)
     {
-        Con_Printf("Rumble: %s - large motor %d for %d ms, small motor %d ms\n",
-                   effect.name, effect.largeSpeed, effect.largeMs, effect.smallMs);
+        Con_Printf("Rumble P%d: %s - large motor %d for %d ms, small motor %d ms\n",
+                   &mixer == &s_secondMixer ? 2 : 1, effect.name, effect.largeSpeed, effect.largeMs, effect.smallMs);
     }
-    s_mixer.Play(effect, NowMs());
+    mixer.Play(effect, NowMs());
 }
 
 // A shot: the server flags a muzzle flash on the player's entity for the one update the
@@ -241,11 +245,12 @@ namespace ps2::input {
 // InitRumble / UpdateRumble
 // ------------------------------------------------------------------------------------------------
 
-void InitRumble(GamePad & pad)
+void InitRumble(GamePad & pad, GamePad & secondPad)
 {
     Cvar_RegisterVariable(&s_inRumble);
     Cvar_RegisterVariable(&s_inRumbleDebug);
     s_pad = &pad;
+    s_secondPad = &secondPad;
 }
 
 void UpdateRumble()
@@ -271,11 +276,23 @@ void UpdateRumble()
 
     const u32 nowMs = NowMs();
     s_pad->SetMotors(s_mixer.SmallOn(nowMs), s_mixer.LargeSpeed(nowMs));
+    if (SV_LocalCoopActive() && svs.clients[1].spawned)
+    {
+        s_secondPad->SetMotors(s_secondMixer.SmallOn(nowMs), s_secondMixer.LargeSpeed(nowMs));
+    }
+    else
+    {
+        s_secondMixer.Stop();
+        s_secondPrimed = false;
+    }
 }
 
 void StopRumble()
 {
     s_primed = false;
+    s_secondPrimed = false;
+    s_secondMixer.Stop();
+    if (s_secondPad != nullptr) { s_secondPad->SetMotors(false, 0); }
     s_mixer.Stop(); // Drops the effects too, so none resumes later.
     if (s_pad != nullptr)
     {
@@ -305,6 +322,30 @@ void PS2_RumblePickup(void)
     {
         Play(kPickupRumble);
     }
+}
+
+void PS2_RumbleSecondPlayer(const int weapon, const int effects, const int damage, const int items)
+{
+    if (!RumbleWanted() || !SV_LocalCoopActive()) { return; }
+    if ((effects & EF_MUZZLEFLASH) != 0)
+    {
+        for (const WeaponRumble & entry : kWeaponRumbles)
+        {
+            if (entry.weapon == weapon) { Play(entry.effect, s_secondMixer); break; }
+        }
+    }
+    if (damage > 0) { Play(DamageEffect(damage), s_secondMixer); }
+    if (s_secondPrimed && (items & ~s_secondLastItems & kPowerupItems) != 0)
+    {
+        Play(kPowerupRumble, s_secondMixer);
+    }
+    s_secondLastItems = items;
+    s_secondPrimed = true;
+}
+
+void PS2_RumbleSecondPickup(void)
+{
+    if (RumbleWanted() && SV_LocalCoopActive()) { Play(kPickupRumble, s_secondMixer); }
 }
 
 } // extern "C"

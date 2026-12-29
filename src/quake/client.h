@@ -152,8 +152,10 @@ typedef struct
 	int			items;			// inventory bit flags
 	float	item_gettime[32];	// cl.time of aquiring item, for blinking
 	float		faceanimtime;	// use anim frame if cl.time < this
+	float		localCoopFaceAnimTime; // [PS2_QUAKE]: second player pain face
 
 	cshift_t	cshifts[NUM_CSHIFTS];	// color shifts for damage, powerups
+	cshift_t	localCoopCshifts[NUM_CSHIFTS]; // [PS2_QUAKE]: independent second view
 	cshift_t	prev_cshifts[NUM_CSHIFTS];	// and content types
 
 // the client maintains its own idea of view angles, which are

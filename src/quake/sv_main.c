@@ -22,6 +22,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 // sv_main.c -- server main program
 
 #include "quakedef.h"
+#include "ps2/engine_hooks.h" // [PS2_QUAKE]: local co-op feedback
 #include "ps2/debug/load_trace.h" // [PS2_QUAKE]: the level load's steps, when traced
 
 server_t	sv;
@@ -318,6 +319,12 @@ CLIENT SPAWNING
 ==============================================================================
 */
 
+// [PS2_QUAKE]: the second local player has no socket; server state is shared directly.
+qboolean SV_LocalCoopActive (void)
+{
+	return sv.active && coop.value && svs.maxclients == 2 && !isDedicated;
+}
+
 static qboolean SV_IsLocalClient (client_t *client)
 {
 	return Q_strcmp (NET_QSocketGetAddressString (client->netconnection), "LOCAL") == 0;
@@ -406,7 +413,7 @@ void SV_ConnectClient (int clientnum)
 
 	client = svs.clients + clientnum;
 
-	Con_DPrintf ("Client %s connected\n", NET_QSocketGetAddressString(client->netconnection));
+	Con_DPrintf ("Client %s connected\n", client->netconnection ? NET_QSocketGetAddressString(client->netconnection) : "LOCAL2");
 
 	edictnum = clientnum+1;
 
@@ -438,7 +445,8 @@ void SV_ConnectClient (int clientnum)
 			client->spawn_parms[i] = (&pr_global_struct->parm1)[i];
 	}
 
-	SV_SendServerinfo (client);
+	if (client->netconnection) // [PS2_QUAKE]
+		SV_SendServerinfo (client);
 }
 
 
@@ -616,6 +624,13 @@ void SV_WriteEntitiesToClient (edict_t	*clent, sizebuf_t *msg)
 // find the client's PVS
 	VectorAdd (clent->v.origin, clent->v.view_ofs, org);
 	pvs = SV_FatPVS (org, sv.worldmodel);
+
+// [PS2_QUAKE]: the shared local client receives the union of both players' PVS.
+	if (SV_LocalCoopActive() && svs.clients[1].spawned)
+	{
+		VectorAdd(svs.clients[1].edict->v.origin, svs.clients[1].edict->v.view_ofs, org);
+		SV_AddToFatPVS(org, sv.worldmodel->nodes, sv.worldmodel);
+	}
 
 // send over all entities (excpet the client) that touch the pvs
 	ent = NEXT_EDICT(sv.edicts);
@@ -857,6 +872,7 @@ void SV_WriteClientdataToMessage (edict_t *ent, sizebuf_t *msg)
 //
 // send the current viewpos offset from the view entity
 //
+	sv_player = ent; // [PS2_QUAKE]: select the player whose clientdata is being written.
 	SV_SetIdealPitch ();		// how much to look up / down ideally
 
 // a fixangle might get lost in a dropped packet.  Oh well.
@@ -1130,6 +1146,23 @@ void SV_SendClientMessages (void)
 		if (!host_client->active)
 			continue;
 
+		if (!host_client->netconnection) // [PS2_QUAKE]: deliver local feedback before discarding its messages.
+		{
+			if (i == 1 && host_client->spawned && SV_LocalCoopActive())
+			{
+				edict_t *player = host_client->edict;
+				PS2_RumbleSecondPlayer((int)player->v.weapon, (int)player->v.effects,
+					(int)(player->v.dmg_take + player->v.dmg_save), (int)player->v.items);
+				if (player->v.dmg_take || player->v.dmg_save)
+				{
+					cl.localCoopFaceAnimTime = cl.time + 0.2f;
+					V_LocalCoopDamage((int)player->v.dmg_save, (int)player->v.dmg_take);
+				}
+				player->v.dmg_take = player->v.dmg_save = 0;
+			}
+			SZ_Clear(&host_client->message);
+			continue;
+		}
 		if (host_client->spawned)
 		{
 			if (!SV_SendClientDatagram (host_client))
@@ -1622,7 +1655,7 @@ void SV_SpawnServer (const char *server)
 // send serverinfo to all connected clients
 	for (i=0,host_client = svs.clients ; i<svs.maxclients ; i++, host_client++)
 		if (host_client->active)
-			SV_SendServerinfo (host_client);
+			{ if (host_client->netconnection) SV_SendServerinfo(host_client); else { host_client->spawned = false; SZ_Clear(&host_client->message); } } // [PS2_QUAKE]
 
 	Con_DPrintf ("Server spawned.\n");
 	PS2_LOAD_TRACE ("SV_SpawnServer: done"); // [PS2_QUAKE]

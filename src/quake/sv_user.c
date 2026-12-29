@@ -22,6 +22,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 // sv_user.c -- server code for moving users
 
 #include "quakedef.h"
+#include "ps2/engine_hooks.h" // [PS2_QUAKE]
 
 edict_t	*sv_player;
 
@@ -600,6 +601,33 @@ void SV_RunClients (void)
 {
 	int				i;
 
+	// [PS2_QUAKE]: establish the second local player after player one has signed on.
+	if (SV_LocalCoopActive() && svs.clients[0].spawned && !svs.clients[1].spawned)
+	{
+		client_t *second = &svs.clients[1];
+		if (!second->active)
+		{
+			SV_ConnectClient(1);
+			q_strlcpy(second->name, "Player 2", sizeof(second->name));
+			second->colors = 0x4d;
+			++net_activeconnections;
+		}
+		host_client = second;
+		sv_player = second->edict;
+		SV_SpawnLocalPlayer();
+		second->spawned = true;
+		if (sv.loadgame)
+		{
+			// The saved edict is already restored; keep position, view and inventory.
+			second->edict->v.netname = PR_SetEngineString(second->name);
+			second->edict->v.fixangle = 0;
+			sv.paused = false;
+			sv.loadgame = false;
+			Con_Printf("Split-screen: second player restored\n");
+		}
+		SZ_Clear(&second->message);
+		Con_Printf("Split-screen: second player spawned\n");
+	}
 	for (i=0, host_client = svs.clients ; i<svs.maxclients ; i++, host_client++)
 	{
 		if (!host_client->active)
@@ -607,7 +635,12 @@ void SV_RunClients (void)
 
 		sv_player = host_client->edict;
 
-		if (!SV_ReadClientMessage ())
+		if (!host_client->netconnection) // [PS2_QUAKE]
+		{
+			if (sv_player->v.fixangle) { VectorCopy(sv_player->v.angles, sv_player->v.v_angle); sv_player->v.fixangle = 0; }
+			PS2_LocalCoopMove(&host_client->cmd, sv_player->v.v_angle, &sv_player->v.button0, &sv_player->v.button2, &sv_player->v.impulse);
+		}
+		else if (!SV_ReadClientMessage ())
 		{
 			SV_DropClient (false);	// client misbehaved...
 			continue;
@@ -621,7 +654,7 @@ void SV_RunClients (void)
 		}
 
 // always pause in single player if in console or menus
-		if (!sv.paused && (svs.maxclients > 1 || key_dest == key_game) )
+		if (!sv.paused && (SV_LocalCoopActive() ? key_dest == key_game : (svs.maxclients > 1 || key_dest == key_game)))
 			SV_ClientThink ();
 	}
 }

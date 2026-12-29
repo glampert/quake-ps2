@@ -30,3 +30,8 @@ extern const int menuabout_width;
 extern const int menuabout_height;
 extern const int menuabout_size_bytes;
 extern const unsigned char menuabout_data[];
+
+// The split-screen menu item, generated from the existing menu lettering.
+extern const int menusplit_width;
+extern const int menusplit_height;
+extern const unsigned char menusplit_data[];

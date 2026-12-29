@@ -79,6 +79,7 @@ void CL_ClearState (void)
 		Host_ClearMemory ();
 
 // wipe the entire cl structure
+	SCR_ClearLocalCoop(); // [PS2_QUAKE]
 	memset (&cl, 0, sizeof(cl));
 
 	SZ_Clear (&cls.message);

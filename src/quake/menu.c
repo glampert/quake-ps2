@@ -32,6 +32,7 @@ enum m_state_e m_state;
 
 void M_Menu_Main_f (void);
 	void M_Menu_SinglePlayer_f (void);
+	static void M_Menu_SplitCoop_f (void);
 		void M_Menu_Load_f (void);
 		void M_Menu_Save_f (void);
 	void M_Menu_MultiPlayer_f (void);
@@ -239,7 +240,7 @@ void M_ToggleMenu_f (void)
 /* MAIN MENU */
 
 int	m_main_cursor;
-#define	MAIN_ITEMS	5
+#define	MAIN_ITEMS	6
 
 
 void M_Menu_Main_f (void)
@@ -270,10 +271,10 @@ void M_Main_Draw (void)
 	// (gs-renderer.md) off the next item.
 	p = Draw_CachePic ("gfx/mainmenu.lmp");
 	PS2_DrawPicRows (72, 32, p, 0, 21); // Single Player
-	//PS2_DrawPicRows (72, 52, p, 20, 20); // Multiplayer
-	PS2_DrawPicRows (72, 52, p, 40, 41); // Options, Help/Ordering
-	M_DrawTransPic (72, 92, Draw_CachePic ("gfx/menuabout.lmp") ); // About
-	PS2_DrawPicRows (72, 113, p, 81, p->height - 81); // Quit
+	M_DrawTransPic (72, 52, Draw_CachePic ("gfx/menusplit.lmp")); // [PS2_QUAKE]
+	PS2_DrawPicRows (72, 72, p, 40, 41); // Options, Help/Ordering
+	M_DrawTransPic (72, 112, Draw_CachePic ("gfx/menuabout.lmp") ); // About
+	PS2_DrawPicRows (72, 133, p, 81, p->height - 81); // Quit
 
 	f = (int)(realtime * 10)%6;
 
@@ -321,23 +322,19 @@ void M_Main_Key (int key)
 			M_Menu_SinglePlayer_f ();
 			break;
 
-		//case 1:
-		//	M_Menu_MultiPlayer_f ();
-		//	break;
-
 		case 1:
+			M_Menu_SplitCoop_f();
+			break;
+		case 2:
 			M_Menu_Options_f ();
 			break;
-
-		case 2:
+		case 3:
 			M_Menu_Help_f ();
 			break;
-
-		case 3:
+		case 4:
 			PS2_AboutMenuOpen ();
 			break;
-
-		case 4:
+		case 5:
 			M_Menu_Quit_f ();
 			break;
 		}
@@ -348,11 +345,13 @@ void M_Main_Key (int key)
 /* SINGLE PLAYER MENU */
 
 int	m_singleplayer_cursor;
+static qboolean m_splitCoopMenu;
 #define	SINGLEPLAYER_ITEMS	3
 
 
-void M_Menu_SinglePlayer_f (void)
+static void M_Menu_GameMode(qboolean splitCoop)
 {
+	m_splitCoopMenu = splitCoop;
 	IN_Deactivate(modestate == MS_WINDOWED);
 	key_dest = key_menu;
 	m_state = m_singleplayer;
@@ -360,13 +359,23 @@ void M_Menu_SinglePlayer_f (void)
 }
 
 
+void M_Menu_SinglePlayer_f (void)
+{
+	M_Menu_GameMode(false);
+}
+
+static void M_Menu_SplitCoop_f(void)
+{
+	M_Menu_GameMode(true);
+}
+
 void M_SinglePlayer_Draw (void)
 {
 	int		f;
 	qpic_t	*p;
 
 	M_DrawTransPic (16, 4, Draw_CachePic ("gfx/qplaque.lmp") );
-	p = Draw_CachePic ("gfx/ttl_sgl.lmp");
+	p = Draw_CachePic (m_splitCoopMenu ? "gfx/menusplit.lmp" : "gfx/ttl_sgl.lmp");
 	M_DrawPic ( (320-p->width)/2, 4, p);
 	M_DrawTransPic (72, 32, Draw_CachePic ("gfx/sp_menu.lmp") );
 
@@ -411,6 +420,12 @@ void M_SinglePlayer_Key (int key)
 					break;
 			IN_Activate();
 			key_dest = key_game;
+			if (m_splitCoopMenu)
+			{
+				m_state = m_none;
+				Cbuf_AddText("splitcoop\n");
+				break;
+			}
 			if (sv.active)
 				Cbuf_AddText ("disconnect\n");
 			Cbuf_AddText ("maxplayers 1\n");
@@ -485,7 +500,7 @@ void M_Menu_Save_f (void)
 		return;
 	if (cl.intermission)
 		return;
-	if (svs.maxclients != 1)
+	if (svs.maxclients != 1 && !SV_LocalCoopActive())
 		return;
 	m_entersound = true;
 	m_state = m_save;
@@ -538,7 +553,7 @@ void M_Load_Key (int k)
 	{
 	case K_ESCAPE:
 	case K_BBUTTON:
-		M_Menu_SinglePlayer_f ();
+		M_Menu_GameMode(m_splitCoopMenu);
 		break;
 
 	case K_ENTER:
@@ -594,7 +609,7 @@ void M_Save_Key (int k)
 	{
 	case K_ESCAPE:
 	case K_BBUTTON:
-		M_Menu_SinglePlayer_f ();
+		M_Menu_GameMode(m_splitCoopMenu);
 		break;
 
 	case K_ENTER:

@@ -115,7 +115,8 @@ set(PS2_CXX_SRC
     ps2/menu/about_menu.cpp
     ps2/builtin/palette.cpp
     ps2/builtin/qplaque.cpp
-    ps2/builtin/menuabout.cpp)
+    ps2/builtin/menuabout.cpp
+    ps2/builtin/menusplit.cpp)
 
 # The disc builds' game data device: a read-only ISO9660 file system over the CD/DVD drive.
 if(Q1_ISO)

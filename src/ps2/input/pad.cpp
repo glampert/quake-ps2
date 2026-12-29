@@ -39,7 +39,7 @@ bool GamePad::Connected(int state)
     return (state == PAD_STATE_STABLE) || (state == PAD_STATE_FINDCTP1);
 }
 
-bool GamePad::Init()
+bool GamePad::Init(int preferredPort)
 {
     // The pad driver lives on the IOP: the boot code brings up the serial and pad modules
     // and libpad (or finds them running), then this opens both connectors. Connection and
@@ -50,9 +50,11 @@ bool GamePad::Init()
         return false;
     }
 
+    m_preferredPort = preferredPort;
     bool anyOpen = false;
     for (int port = 0; port < kPortCount; ++port)
     {
+        if (preferredPort >= 0 && port != preferredPort) { continue; }
         m_portOpen[port] = (padPortOpen(port, kPadSlot, m_dmaArea[port]) != 0);
         if (m_portOpen[port])
         {
@@ -86,7 +88,7 @@ void GamePad::Shutdown()
                 m_portOpen[port] = false;
             }
         }
-        padEnd();
+        // The pad driver stays open between local-player mode changes.
         m_status = Status::Unavailable;
     }
 }
@@ -106,7 +108,7 @@ void GamePad::Update()
         int found = -1;
         for (int port = 0; port < kPortCount && found < 0; ++port)
         {
-            if (m_portOpen[port] && Connected(padGetState(port, kPadSlot)))
+            if ((m_preferredPort < 0 || port == m_preferredPort) && m_portOpen[port] && Connected(padGetState(port, kPadSlot)))
             {
                 found = port;
             }

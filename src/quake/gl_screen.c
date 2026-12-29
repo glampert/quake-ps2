@@ -140,6 +140,62 @@ int			scr_center_lines;
 int			scr_erase_lines;
 int			scr_erase_center;
 
+// [PS2_QUAKE]: the second local client has no network message parser.
+static char scr_secondCenter[1024];
+static float scr_secondCenterOff;
+static char scr_secondNotify[1024];
+static float scr_secondNotifyOff;
+extern cvar_t con_notifytime;
+
+void SCR_LocalCoopCenterPrint(const char *text)
+{
+	COM_WordWrap(scr_secondCenter, text, sizeof(scr_secondCenter), 40);
+	scr_secondCenterOff = scr_centertime.value;
+}
+
+void SCR_LocalCoopNotify(const char *text)
+{
+	COM_WordWrap(scr_secondNotify, text, sizeof(scr_secondNotify), 38);
+	scr_secondNotifyOff = con_notifytime.value;
+}
+
+static void SCR_DrawCoopText(const char *text, int y, int endY, qboolean centered)
+{
+	while (*text && y < endY)
+	{
+		int len = 0, x, i;
+		while (len < 40 && text[len] && text[len] != '\n') ++len;
+		x = centered ? (320 - len * 8) / 2 : 8;
+		for (i = 0; i < len; ++i)
+			Draw_Character(x + i * 8, y, (unsigned char)text[i]);
+		text += len;
+		if (*text == '\n') ++text;
+		y += 8;
+	}
+}
+
+static void SCR_DrawLocalCoopMessages(int player, int top, int height)
+{
+	const char *center = player == 0 ? scr_centerstring : scr_secondCenter;
+	float remaining = player == 0 ? scr_centertime_off : scr_secondCenterOff;
+	char wrapped[1024];
+	int lines = 1;
+	const char *s;
+	if (key_dest != key_game || cl.paused || scr_drawloading || scr_drawdialog) return;
+	if (remaining <= 0 && (player == 0 || scr_secondNotifyOff <= 0)) return;
+	PS2_SetLocalCoopTextCanvas(top, height);
+	if (remaining > 0)
+	{
+		COM_WordWrap(wrapped, center, sizeof(wrapped), 40);
+		for (s = wrapped; *s; ++s) if (*s == '\n') ++lines;
+		SCR_DrawCoopText(wrapped, q_max(8, 44 - (lines - 1) * 4), 120, true);
+	}
+	if (player == 1 && scr_secondNotifyOff > 0)
+		SCR_DrawCoopText(scr_secondNotify, 4, 36, false);
+	GL_Set2D();
+}
+
+
 /*
 ==============
 SCR_CenterPrint
@@ -1068,6 +1124,127 @@ WARNING: be very careful calling this from elsewhere, because the refresh
 needs almost the entire 256k of stack space!
 ==================
 */
+// [PS2_QUAKE]: draw each local player through the shared renderer and separate GS scissor.
+static entity_t scr_secondWeapon;
+
+void SCR_ClearLocalCoop(void)
+{
+	memset(&scr_secondWeapon, 0, sizeof(scr_secondWeapon));
+	scr_centertime_off = scr_secondCenterOff = scr_secondNotifyOff = 0;
+	scr_secondCenter[0] = scr_secondNotify[0] = 0;
+}
+
+static qboolean SCR_DrawLocalCoop(void)
+{
+	refdef_t saved;
+	vrect_t savedRect;
+	entity_t weapon;
+	entity_t *players[2];
+	entity_t *visible[MAX_VISEDICTS];
+	int i, j, count, savedView, half, savedHealth, savedItems;
+	vec3_t savedOrigin, savedForward, savedRight, savedUp;
+	cshift_t firstShifts[NUM_CSHIFTS];
+	float firstBlend[4];
+	if (!SV_LocalCoopActive() || !svs.clients[1].spawned || cls.signon != SIGNONS || con_forcedup || cl.intermission || !cl.worldmodel)
+		return false;
+	saved = r_refdef;
+	savedRect = scr_vrect;
+	weapon = cl.viewent;
+	savedHealth = cl.stats[STAT_HEALTH];
+	savedItems = cl.items;
+	savedView = cl.viewentity;
+	count = cl_numvisedicts;
+	memcpy(visible, cl_visedicts, count * sizeof(*visible));
+	players[0] = &cl_entities[savedView];
+	players[1] = &cl_entities[2];
+	half = glheight / 2;
+	for (i = 0; i < 2; ++i)
+	{
+		edict_t *ent = svs.clients[i].edict;
+		const int top = i * half;
+		r_refdef.vrect.x = 0;
+		r_refdef.vrect.y = top;
+		r_refdef.vrect.width = glwidth;
+		r_refdef.vrect.height = half - 24;
+		r_refdef.fov_x = 100;
+		r_refdef.fov_y = CalcFovy(r_refdef.fov_x, r_refdef.vrect.width, r_refdef.vrect.height);
+		cl.viewentity = i + 1;
+		cl.stats[STAT_HEALTH] = (int)ent->v.health;
+		cl.items = (int)ent->v.items;
+		cl_numvisedicts = 0;
+		for (j = 0; j < count; ++j)
+			if (visible[j] != players[i]) cl_visedicts[cl_numvisedicts++] = visible[j];
+		if (i == 1 && players[0]->model && cl_numvisedicts < MAX_VISEDICTS)
+			cl_visedicts[cl_numvisedicts++] = players[0];
+		PS2_SetScissor3D(0, top, glwidth, half - 24);
+		if (i == 0)
+		{
+			V_CalcPowerupCshift();
+			V_RenderView();
+			memcpy(firstShifts, cl.cshifts, sizeof(firstShifts));
+			memcpy(firstBlend, v_blend, sizeof(firstBlend));
+			weapon = cl.viewent;
+			VectorCopy(r_origin, savedOrigin); VectorCopy(vpn, savedForward);
+			VectorCopy(vright, savedRight); VectorCopy(vup, savedUp);
+		}
+		else
+		{
+			memcpy(cl.cshifts, cl.localCoopCshifts, sizeof(cl.cshifts));
+			V_CalcPowerupCshift();
+			VectorAdd(ent->v.origin, ent->v.view_ofs, r_refdef.vieworg);
+			VectorAdd(ent->v.v_angle, ent->v.punchangle, r_refdef.viewangles);
+			if (ent->v.health <= 0) r_refdef.viewangles[ROLL] = 80;
+			qmodel_t *model = cl.model_precache[SV_ModelIndex(PR_GetString(ent->v.weaponmodel))];
+			cl.viewent = scr_secondWeapon;
+			if (cl.viewent.model != model)
+			{
+				memset(&cl.viewent, 0, sizeof(cl.viewent));
+				cl.viewent.lerpflags = LERP_RESETANIM | LERP_RESETMOVE;
+			}
+			cl.viewent.model = model;
+			cl.viewent.frame = ent->v.weaponframe;
+			cl.viewent.scale = ENTSCALE_DEFAULT;
+			cl.viewent.colormap = vid.colormap;
+			VectorCopy(r_refdef.vieworg, cl.viewent.origin);
+			cl.viewent.origin[2] += 2;
+			cl.viewent.alpha = ENTALPHA_DEFAULT;
+			VectorCopy(r_refdef.viewangles, cl.viewent.angles);
+			cl.viewent.angles[PITCH] = -cl.viewent.angles[PITCH];
+			R_RenderView();
+			V_PolyBlend();
+			memcpy(cl.localCoopCshifts, cl.cshifts, sizeof(cl.cshifts));
+			memcpy(cl.cshifts, firstShifts, sizeof(firstShifts));
+			memcpy(v_blend, firstBlend, sizeof(firstBlend));
+			scr_secondWeapon = cl.viewent;
+		}
+		PS2_SetScissor3D(0, 0, glwidth, glheight);
+		GL_Set2D();
+		// [PS2_QUAKE]: the standard crosshair canvas follows this player's viewport.
+		scr_vrect = r_refdef.vrect;
+		if (ent->v.health > 0) SCR_DrawCrosshair();
+		SCR_DrawLocalCoopMessages(i, top, half - 24);
+		if (ent->v.health <= 0 && key_dest == key_game && !cl.paused && !scr_drawloading && !scr_drawdialog)
+		{
+			PS2_SetLocalCoopTextCanvas(top, half - 24);
+			SCR_DrawCoopText(ent->v.deadflag >= DEAD_RESPAWNABLE ? "Press fire to respawn" : "You died", 80, 120, true);
+			GL_Set2D();
+		}
+		Sbar_DrawLocalCoop(i, top + half, (int)ent->v.health, (int)ent->v.armorvalue,
+			(int)ent->v.currentammo, (int)ent->v.items);
+	}
+	cl.viewentity = savedView;
+	cl.stats[STAT_HEALTH] = savedHealth;
+	cl.items = savedItems;
+	// Retain the first player's weapon interpolation state from this frame.
+	cl.viewent = weapon;
+	r_refdef = saved;
+	scr_vrect = savedRect;
+	cl_numvisedicts = count;
+	memcpy(cl_visedicts, visible, count * sizeof(*visible));
+	VectorCopy(savedOrigin, r_origin); VectorCopy(savedForward, vpn);
+	VectorCopy(savedRight, vright); VectorCopy(savedUp, vup);
+	return true;
+}
 void SCR_UpdateScreen (void)
 {
 	vid.numpages = (gl_triplebuffer.value) ? 3 : 2;
@@ -1101,6 +1278,28 @@ void SCR_UpdateScreen (void)
 //
 	SCR_SetUpToDrawConsole ();
 
+	if (SCR_DrawLocalCoop())
+	{
+		scr_centertime_off -= host_frametime;
+		scr_secondCenterOff -= host_frametime;
+		scr_secondNotifyOff -= host_frametime;
+		GL_Set2D();
+		SCR_DrawFPS();
+		SCR_DrawConsole();
+		if (scr_drawdialog)
+		{
+			Draw_FadeScreen();
+			SCR_DrawNotifyString();
+		}
+		else if (scr_drawloading)
+			SCR_DrawLoading();
+		else
+			M_Draw();
+		V_UpdateBlend();
+		GLSLGamma_GammaCorrect();
+		GL_EndRendering();
+		return;
+	}
 	V_RenderView ();
 
 	GL_Set2D ();
@@ -1125,6 +1324,11 @@ void SCR_UpdateScreen (void)
 	else if (cl.intermission == 1 && key_dest == key_game) //end of level
 	{
 		Sbar_IntermissionOverlay ();
+		if (SV_LocalCoopActive())
+		{
+			GL_SetCanvas(CANVAS_MENU);
+			Draw_String(72, 176, "Press fire to continue");
+		}
 	}
 	else if (cl.intermission == 2 && key_dest == key_game) //end of episode
 	{

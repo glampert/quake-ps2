@@ -881,6 +881,129 @@ void Sbar_DrawFace (void)
 	Sbar_DrawPic (112, 0, sb_faces[f][anim]);
 }
 
+// [PS2_QUAKE]: shared original status-bar contents, without the inventory strip.
+static void Sbar_DrawStatus(float alpha, qboolean localCoop)
+{
+	Sbar_DrawPicAlpha (0, 0, sb_sbar, alpha); //johnfitz -- scr_sbaralpha
+
+   // keys (hipnotic only)
+	//MED 01/04/97 moved keys here so they would not be overwritten
+	if (hipnotic || localCoop)
+	{
+		if (cl.items & IT_KEY1)
+			Sbar_DrawPic (209, 3, sb_items[0]);
+		if (cl.items & IT_KEY2)
+			Sbar_DrawPic (209, 12, sb_items[1]);
+	}
+// armor
+	if (cl.items & IT_INVULNERABILITY)
+	{
+		Sbar_DrawNum (24, 0, 666, 3, 1);
+		Sbar_DrawPic (0, 0, draw_disc);
+	}
+	else
+	{
+		if (rogue)
+		{
+			Sbar_DrawNum (24, 0, cl.stats[STAT_ARMOR], 3,
+							cl.stats[STAT_ARMOR] <= 25);
+			if (cl.items & RIT_ARMOR3)
+				Sbar_DrawPic (0, 0, sb_armor[2]);
+			else if (cl.items & RIT_ARMOR2)
+				Sbar_DrawPic (0, 0, sb_armor[1]);
+			else if (cl.items & RIT_ARMOR1)
+				Sbar_DrawPic (0, 0, sb_armor[0]);
+		}
+		else
+		{
+			Sbar_DrawNum (24, 0, cl.stats[STAT_ARMOR], 3
+			, cl.stats[STAT_ARMOR] <= 25);
+			if (cl.items & IT_ARMOR3)
+				Sbar_DrawPic (0, 0, sb_armor[2]);
+			else if (cl.items & IT_ARMOR2)
+				Sbar_DrawPic (0, 0, sb_armor[1]);
+			else if (cl.items & IT_ARMOR1)
+				Sbar_DrawPic (0, 0, sb_armor[0]);
+		}
+	}
+
+// face
+	Sbar_DrawFace ();
+
+// health
+	Sbar_DrawNum (136, 0, cl.stats[STAT_HEALTH], 3
+	, cl.stats[STAT_HEALTH] <= 25);
+
+// ammo icon
+	if (rogue)
+	{
+		if (cl.items & RIT_SHELLS)
+			Sbar_DrawPic (224, 0, sb_ammo[0]);
+		else if (cl.items & RIT_NAILS)
+			Sbar_DrawPic (224, 0, sb_ammo[1]);
+		else if (cl.items & RIT_ROCKETS)
+			Sbar_DrawPic (224, 0, sb_ammo[2]);
+		else if (cl.items & RIT_CELLS)
+			Sbar_DrawPic (224, 0, sb_ammo[3]);
+		else if (cl.items & RIT_LAVA_NAILS)
+			Sbar_DrawPic (224, 0, rsb_ammo[0]);
+		else if (cl.items & RIT_PLASMA_AMMO)
+			Sbar_DrawPic (224, 0, rsb_ammo[1]);
+		else if (cl.items & RIT_MULTI_ROCKETS)
+			Sbar_DrawPic (224, 0, rsb_ammo[2]);
+	}
+	else
+	{
+		if (cl.items & IT_SHELLS)
+			Sbar_DrawPic (224, 0, sb_ammo[0]);
+		else if (cl.items & IT_NAILS)
+			Sbar_DrawPic (224, 0, sb_ammo[1]);
+		else if (cl.items & IT_ROCKETS)
+			Sbar_DrawPic (224, 0, sb_ammo[2]);
+		else if (cl.items & IT_CELLS)
+			Sbar_DrawPic (224, 0, sb_ammo[3]);
+	}
+
+	Sbar_DrawNum (248, 0, cl.stats[STAT_AMMO], 3,
+				  cl.stats[STAT_AMMO] <= 10);
+}
+
+// Draw the same 320x24 status artwork at one pixel per texel in each player's half.
+void Sbar_DrawLocalCoop(int player, int bottom, int health, int armor, int ammo, int items)
+{
+	int savedHealth = cl.stats[STAT_HEALTH];
+	int savedArmor = cl.stats[STAT_ARMOR];
+	int savedAmmo = cl.stats[STAT_AMMO];
+	int savedItems = cl.items;
+	float savedFace = cl.faceanimtime;
+	int left = (glwidth - 320) / 2;
+	GL_SetCanvas(CANVAS_DEFAULT);
+	Draw_Fill(0, bottom - 24, glwidth, 24, 0, 1);
+	if (left >= 24)
+		Draw_String(left - 24, bottom - 16, player == 0 ? "P1" : "P2");
+	// The four episode runes are shared campaign progress, drawn outside the compact bar.
+	if (left >= 40)
+	{
+		int rune;
+		for (rune = 0; rune < 4; ++rune)
+			if ((int)pr_global_struct->serverflags & (1 << rune))
+				Draw_Pic(left + 324 + rune * 8, bottom - 20, sb_sigil[rune]);
+	}
+	cl.stats[STAT_HEALTH] = health;
+	cl.stats[STAT_ARMOR] = armor;
+	cl.stats[STAT_AMMO] = ammo;
+	cl.items = items;
+	if (player == 1) cl.faceanimtime = cl.localCoopFaceAnimTime;
+	PS2_SetLocalCoopHudCanvas(bottom);
+	Sbar_DrawStatus(1.0f, true);
+	GL_Set2D();
+	cl.stats[STAT_HEALTH] = savedHealth;
+	cl.stats[STAT_ARMOR] = savedArmor;
+	cl.stats[STAT_AMMO] = savedAmmo;
+	cl.items = savedItems;
+	cl.faceanimtime = savedFace;
+}
+
 /*
 ===============
 Sbar_Draw
@@ -937,88 +1060,7 @@ void Sbar_Draw (void)
 	}
 	else if (scr_viewsize.value < 120) //johnfitz -- check viewsize instead of sb_lines
 	{
-		Sbar_DrawPicAlpha (0, 0, sb_sbar, scr_sbaralpha.value); //johnfitz -- scr_sbaralpha
-
-   // keys (hipnotic only)
-		//MED 01/04/97 moved keys here so they would not be overwritten
-		if (hipnotic)
-		{
-			if (cl.items & IT_KEY1)
-				Sbar_DrawPic (209, 3, sb_items[0]);
-			if (cl.items & IT_KEY2)
-				Sbar_DrawPic (209, 12, sb_items[1]);
-		}
-	// armor
-		if (cl.items & IT_INVULNERABILITY)
-		{
-			Sbar_DrawNum (24, 0, 666, 3, 1);
-			Sbar_DrawPic (0, 0, draw_disc);
-		}
-		else
-		{
-			if (rogue)
-			{
-				Sbar_DrawNum (24, 0, cl.stats[STAT_ARMOR], 3,
-								cl.stats[STAT_ARMOR] <= 25);
-				if (cl.items & RIT_ARMOR3)
-					Sbar_DrawPic (0, 0, sb_armor[2]);
-				else if (cl.items & RIT_ARMOR2)
-					Sbar_DrawPic (0, 0, sb_armor[1]);
-				else if (cl.items & RIT_ARMOR1)
-					Sbar_DrawPic (0, 0, sb_armor[0]);
-			}
-			else
-			{
-				Sbar_DrawNum (24, 0, cl.stats[STAT_ARMOR], 3
-				, cl.stats[STAT_ARMOR] <= 25);
-				if (cl.items & IT_ARMOR3)
-					Sbar_DrawPic (0, 0, sb_armor[2]);
-				else if (cl.items & IT_ARMOR2)
-					Sbar_DrawPic (0, 0, sb_armor[1]);
-				else if (cl.items & IT_ARMOR1)
-					Sbar_DrawPic (0, 0, sb_armor[0]);
-			}
-		}
-
-	// face
-		Sbar_DrawFace ();
-
-	// health
-		Sbar_DrawNum (136, 0, cl.stats[STAT_HEALTH], 3
-		, cl.stats[STAT_HEALTH] <= 25);
-
-	// ammo icon
-		if (rogue)
-		{
-			if (cl.items & RIT_SHELLS)
-				Sbar_DrawPic (224, 0, sb_ammo[0]);
-			else if (cl.items & RIT_NAILS)
-				Sbar_DrawPic (224, 0, sb_ammo[1]);
-			else if (cl.items & RIT_ROCKETS)
-				Sbar_DrawPic (224, 0, sb_ammo[2]);
-			else if (cl.items & RIT_CELLS)
-				Sbar_DrawPic (224, 0, sb_ammo[3]);
-			else if (cl.items & RIT_LAVA_NAILS)
-				Sbar_DrawPic (224, 0, rsb_ammo[0]);
-			else if (cl.items & RIT_PLASMA_AMMO)
-				Sbar_DrawPic (224, 0, rsb_ammo[1]);
-			else if (cl.items & RIT_MULTI_ROCKETS)
-				Sbar_DrawPic (224, 0, rsb_ammo[2]);
-		}
-		else
-		{
-			if (cl.items & IT_SHELLS)
-				Sbar_DrawPic (224, 0, sb_ammo[0]);
-			else if (cl.items & IT_NAILS)
-				Sbar_DrawPic (224, 0, sb_ammo[1]);
-			else if (cl.items & IT_ROCKETS)
-				Sbar_DrawPic (224, 0, sb_ammo[2]);
-			else if (cl.items & IT_CELLS)
-				Sbar_DrawPic (224, 0, sb_ammo[3]);
-		}
-
-		Sbar_DrawNum (248, 0, cl.stats[STAT_AMMO], 3,
-					  cl.stats[STAT_AMMO] <= 10);
+		Sbar_DrawStatus(scr_sbaralpha.value, false);
 	}
 
 	//johnfitz -- removed the vid.width > 320 check here

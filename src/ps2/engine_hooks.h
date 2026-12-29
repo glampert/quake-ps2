@@ -28,6 +28,8 @@ extern "C" {
 // Draw_Pic at 'alpha' opacity, 0 to 1: what Sbar_DrawPicAlpha did by wrapping Draw_Pic in GL
 // blend state.
 void PS2_DrawPicAlpha(int x, int y, const qpic_t * pic, float alpha);
+void PS2_SetLocalCoopHudCanvas(int bottom);
+void PS2_SetLocalCoopTextCanvas(int top, int height);
 
 // Draw_Pic of rows 'firstRow' to 'firstRow' + 'numRows' of 'pic' alone, their top at 'y': the main
 // menu draws gfx/mainmenu.lmp an item at a time, to leave Multiplayer out.
@@ -50,12 +52,16 @@ void PS2_DrawCrosshair(int style);
 
 // V_PolyBlend's full-screen tint: damage, powerups, underwater. 'rgba' is v_blend, each 0 to 1.
 void PS2_DrawPolyBlend(const float rgba[4]);
+void PS2_LocalCoopMove(usercmd_t *cmd, float *angles, float *attack, float *jump, float *impulse);
+void PS2_SetScissor3D(int x, int y, int width, int height);
 
 // The pad's rumble for what view.c hears about the player (src/ps2/input/rumble.cpp): damage
 // taken, from V_ParseDamage, with the armor and health it cost; and a pickup, from the bonus
 // flash ("bf") every item's touch sends.
 void PS2_RumbleDamage(int armor, int blood);
 void PS2_RumblePickup(void);
+void PS2_RumbleSecondPlayer(int weapon, int effects, int damage, int items);
+void PS2_RumbleSecondPickup(void);
 
 // ------------------------------------------------------------------------------------------------
 // Screenshots (gl_screen.c)

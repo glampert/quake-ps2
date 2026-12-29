@@ -353,6 +353,16 @@ SND_PickChannel
 picks a channel based on priorities, empty slots, number of channels
 =================
 */
+static qboolean S_LocalCoopListener(void)
+{
+	return SV_LocalCoopActive() && svs.clients[1].spawned && cls.signon == SIGNONS && !cls.demoplayback;
+}
+
+static qboolean S_IsLocalPlayer(int entnum)
+{
+	return entnum == cl.viewentity || (entnum == 2 && S_LocalCoopListener());
+}
+
 channel_t *SND_PickChannel (int entnum, int entchannel)
 {
 	int	ch_idx;
@@ -373,7 +383,7 @@ channel_t *SND_PickChannel (int entnum, int entchannel)
 		}
 
 		// don't let monster sounds override player sounds
-		if (snd_channels[ch_idx].entnum == cl.viewentity && entnum != cl.viewentity && snd_channels[ch_idx].sfx)
+		if (S_IsLocalPlayer(snd_channels[ch_idx].entnum) && !S_IsLocalPlayer(entnum) && snd_channels[ch_idx].sfx)
 			continue;
 
 		if (snd_channels[ch_idx].end - paintedtime < life_left)
@@ -407,7 +417,7 @@ void SND_Spatialize (channel_t *ch)
 	vec3_t	source_vec;
 
 // anything coming from the view entity will always be full volume
-	if (ch->entnum == cl.viewentity)
+	if (S_IsLocalPlayer(ch->entnum))
 	{
 		ch->leftvol = ch->master_vol;
 		ch->rightvol = ch->master_vol;
@@ -418,6 +428,23 @@ void SND_Spatialize (channel_t *ch)
 	VectorSubtract(ch->origin, listener_origin, source_vec);
 	dist = VectorNormalize(source_vec) * ch->dist_mult;
 	dot = DotProduct(listener_right, source_vec);
+
+	// [PS2_QUAKE]: on one stereo output, use the listener nearest each sound.
+	if (S_LocalCoopListener())
+	{
+		edict_t *second = svs.clients[1].edict;
+		vec3_t ear, direction, forward, right, up;
+		float secondDist;
+		VectorAdd(second->v.origin, second->v.view_ofs, ear);
+		VectorSubtract(ch->origin, ear, direction);
+		secondDist = VectorNormalize(direction) * ch->dist_mult;
+		if (secondDist < dist)
+		{
+			AngleVectors(second->v.v_angle, forward, right, up);
+			dist = secondDist;
+			dot = DotProduct(right, direction);
+		}
+	}
 
 	if (shm->channels == 1)
 	{
@@ -640,7 +667,7 @@ S_UpdateAmbientSounds
 */
 static void S_UpdateAmbientSounds (void)
 {
-	mleaf_t		*l;
+	mleaf_t		*l, *secondLeaf = NULL;
 	int		vol, ambient_channel;
 	channel_t	*chan;
 
@@ -652,6 +679,12 @@ static void S_UpdateAmbientSounds (void)
 		return;
 
 	l = Mod_PointInLeaf (listener_origin, cl.worldmodel);
+	if (S_LocalCoopListener())
+	{
+		vec3_t ear;
+		VectorAdd(svs.clients[1].edict->v.origin, svs.clients[1].edict->v.view_ofs, ear);
+		secondLeaf = Mod_PointInLeaf(ear, cl.worldmodel);
+	}
 	if (!l || !ambient_level.value)
 	{
 		for (ambient_channel = 0; ambient_channel < NUM_AMBIENTS; ambient_channel++)
@@ -664,7 +697,7 @@ static void S_UpdateAmbientSounds (void)
 		chan = &snd_channels[ambient_channel];
 		chan->sfx = ambient_sfx[ambient_channel];
 
-		vol = (int) (ambient_level.value * l->ambient_sound_level[ambient_channel]);
+		vol = (int) (ambient_level.value * q_max(l->ambient_sound_level[ambient_channel], secondLeaf ? secondLeaf->ambient_sound_level[ambient_channel] : 0));
 		if (vol < 8)
 			vol = 0;
 
